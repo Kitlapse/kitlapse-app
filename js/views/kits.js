@@ -11,6 +11,39 @@ const statusLabel = id => (STATUSES.find(s => s.id === id) || STATUSES[0]).label
 
 const SCALES = ['1/24', '1/32', '1/35', '1/48', '1/72', '1/144', '1/350', '1/700', '1/12', '1/16', '1/20', '1/25'];
 
+// Makers always offered in the dropdown; any others you've used are added.
+const MAKERS = ['Alpha Models', 'Aoshima', 'Beemax', 'Heller', 'Italeri', 'Tamiya'];
+const OTHER = '__other';
+
+// Dates are stored as 'YYYY-MM-DD' text (what the iPhone date picker gives).
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const toDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const shortDate = s => {
+  const d = toDate(s);
+  const opts = { day: 'numeric', month: 'short' };
+  if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
+  return d.toLocaleDateString('en-GB', opts);
+};
+// "23 days", "1 day", "same day"; null if either date is missing or out of order.
+export function buildTime(started, finished) {
+  if (!started || !finished) return null;
+  const days = Math.round((toDate(finished) - toDate(started)) / 86400000);
+  if (days < 0) return null;
+  return days === 0 ? 'same day' : days === 1 ? '1 day' : `${days} days`;
+}
+// The date line shown under a kit in the list.
+function dateLine(k) {
+  if (k.status === 'building' && k.started) return `Started ${shortDate(k.started)}`;
+  if (k.status === 'done' && k.finished) {
+    const t = buildTime(k.started, k.finished);
+    return `Finished ${shortDate(k.finished)}${t ? ` · built in ${t}` : ''}`;
+  }
+  return '';
+}
+
 const TAMIYA_SEARCH = 'https://www.tamiya.com/english/search_result.html?search_language=english&q=';
 
 // Remember the search and filter while moving between pages.
@@ -61,6 +94,7 @@ export async function renderList(view) {
           <div class="item-main">
             <div class="item-title">${esc(k.name || 'Untitled kit')}</div>
             <div class="item-sub">${esc([k.manufacturer, k.scale, k.kitNumber && '#' + k.kitNumber].filter(Boolean).join(' · '))}</div>
+            ${dateLine(k) ? `<div class="item-sub item-date">${esc(dateLine(k))}</div>` : ''}
           </div>
           <span class="badge s-${esc(k.status)}">${esc(statusLabel(k.status))}</span>
         </a>
@@ -81,7 +115,7 @@ export async function renderList(view) {
 export async function renderForm(view, id) {
   const isNew = id === 'new';
   const kit = isNew
-    ? { id: newId(), name: '', manufacturer: '', scale: '', kitNumber: '', status: 'stash', notes: '', photo: null }
+    ? { id: newId(), name: '', manufacturer: '', scale: '', kitNumber: '', status: 'stash', started: '', finished: '', notes: '', photo: null }
     : await get('kits', id);
 
   if (!kit) {
@@ -90,7 +124,9 @@ export async function renderForm(view, id) {
   }
 
   // Manufacturers you've already used, offered as suggestions.
-  const makers = [...new Set((await getAll('kits')).map(k => k.manufacturer).filter(Boolean))].sort();
+  const used = (await getAll('kits')).map(k => k.manufacturer).filter(Boolean);
+  const makers = [...new Set([...MAKERS, ...used, kit.manufacturer].filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'en-GB', { sensitivity: 'base' }));
   let photo = kit.photo || null;
 
   view.innerHTML = `
@@ -102,8 +138,12 @@ export async function renderForm(view, id) {
       ${photo ? `<button type="button" class="link-btn" id="photo-remove">Remove photo</button>` : ''}
 
       <label>Name<input name="name" required value="${esc(kit.name)}" placeholder="e.g. Spitfire Mk.IXc"></label>
-      <label>Manufacturer<input name="manufacturer" list="makers" value="${esc(kit.manufacturer)}" placeholder="e.g. Eduard">
-        <datalist id="makers">${makers.map(m => `<option value="${esc(m)}">`).join('')}</datalist></label>
+      <label>Manufacturer<select name="makerPick">
+          <option value="">Choose…</option>
+          ${makers.map(m => `<option value="${esc(m)}" ${m === kit.manufacturer ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+          <option value="${OTHER}">Other…</option>
+        </select></label>
+      <label id="maker-other" hidden>New manufacturer<input name="makerOther" placeholder="Type the maker's name"></label>
       <div class="two">
         <label>Scale<input name="scale" list="scales" value="${esc(kit.scale)}" placeholder="1/48" inputmode="text">
           <datalist id="scales">${SCALES.map(s => `<option value="${s}">`).join('')}</datalist></label>
@@ -115,6 +155,11 @@ export async function renderForm(view, id) {
         ${STATUSES.map(s => `
           <label><input type="radio" name="status" value="${s.id}" ${kit.status === s.id ? 'checked' : ''}><span>${esc(s.label)}</span></label>`).join('')}
       </fieldset>
+      <div class="two" id="dates">
+        <label id="started-wrap">Started<input type="date" name="started" value="${esc(kit.started || '')}"></label>
+        <label id="finished-wrap">Finished<input type="date" name="finished" value="${esc(kit.finished || '')}"></label>
+      </div>
+      <p class="hint" id="build-time" hidden></p>
       <label>Notes<textarea name="notes" rows="3" placeholder="Anything worth remembering">${esc(kit.notes)}</textarea></label>
 
       <button class="btn wide" type="submit">${isNew ? 'Add kit' : 'Save changes'}</button>
@@ -126,14 +171,47 @@ export async function renderForm(view, id) {
 
   // Tamiya lookup: opens Tamiya's own site search with the kit number,
   // or the name if there's no number. Shown when the maker is Tamiya or blank.
+  const el = form.elements;
+  const makerOther = view.querySelector('#maker-other');
+  const makerValue = () => el.makerPick.value === OTHER ? el.makerOther.value.trim() : el.makerPick.value;
+  el.makerPick.addEventListener('change', () => {
+    makerOther.hidden = el.makerPick.value !== OTHER;
+    if (!makerOther.hidden) el.makerOther.focus();
+    updateLookup();
+  });
+
+  // Started shows for In progress and Done; Finished for Done only.
+  // Moving a kit back to Stash/Wishlist hides the dates but keeps them.
+  const datesBox = view.querySelector('#dates');
+  const startedWrap = view.querySelector('#started-wrap');
+  const finishedWrap = view.querySelector('#finished-wrap');
+  const buildTimeEl = view.querySelector('#build-time');
+  const updateDates = fillToday => {
+    const status = (form.querySelector('input[name=status]:checked') || {}).value;
+    const showStart = status === 'building' || status === 'done';
+    const showFinish = status === 'done';
+    if (fillToday && status === 'building' && !el.started.value) el.started.value = today();
+    if (fillToday && status === 'done' && !el.finished.value) el.finished.value = today();
+    datesBox.hidden = !showStart;
+    startedWrap.hidden = !showStart;
+    finishedWrap.hidden = !showFinish;
+    const t = showFinish && buildTime(el.started.value, el.finished.value);
+    buildTimeEl.hidden = !t;
+    buildTimeEl.textContent = t ? `Built in ${t}` : '';
+  };
+  form.querySelectorAll('input[name=status]').forEach(r => r.addEventListener('change', () => updateDates(true)));
+  el.started.addEventListener('change', () => updateDates(false));
+  el.finished.addEventListener('change', () => updateDates(false));
+  updateDates(false);
+
   const lookup = view.querySelector('#tamiya-lookup');
   const updateLookup = () => {
-    const maker = form.elements.manufacturer.value.trim().toLowerCase();
+    const maker = makerValue().toLowerCase();
     const q = form.elements.kitNumber.value.trim() || form.elements.name.value.trim();
     lookup.hidden = !q || (maker && !maker.includes('tamiya'));
     lookup.href = TAMIYA_SEARCH + encodeURIComponent(q);
   };
-  ['manufacturer', 'kitNumber', 'name'].forEach(n => form.elements[n].addEventListener('input', updateLookup));
+  ['makerOther', 'kitNumber', 'name'].forEach(n => el[n].addEventListener('input', updateLookup));
   updateLookup();
 
   const photoBox = view.querySelector('#photo-box');
@@ -164,10 +242,12 @@ export async function renderForm(view, id) {
     await put('kits', {
       ...kit,
       name: f.get('name').trim(),
-      manufacturer: f.get('manufacturer').trim(),
+      manufacturer: makerValue(),
       scale: f.get('scale').trim(),
       kitNumber: f.get('kitNumber').trim(),
       status: f.get('status') || 'stash',
+      started: el.started.value || '',
+      finished: el.finished.value || '',
       notes: f.get('notes').trim(),
       photo,
       created: kit.created || now,

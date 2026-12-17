@@ -168,11 +168,16 @@ main > * { flex: none; }
 /* ---------- Forms ---------- */
 .form { display: flex; flex-direction: column; gap: 14px; }
 .form label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); font-weight: 550; }
-.form input:not([type=radio]):not([type=file]), .form textarea {
+.form input:not([type=radio]):not([type=file]), .form textarea, .form select {
   padding: 10px 12px; font: inherit; font-size: 16px; color: var(--text);
   background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
 }
-.form input:focus, .form textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.form input[type=date] { min-height: 44px; -webkit-appearance: none; appearance: none; text-align: left; }
+.form select { min-height: 44px; }
+[hidden] { display: none !important; }
+.hint { margin: -4px 0 0; font-size: 14px; color: var(--muted); }
+.item-date { color: var(--accent-text); }
+.form input:focus, .form textarea:focus, .form select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
 .seg { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
