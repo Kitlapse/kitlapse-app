@@ -2,7 +2,7 @@ import { getMeta, setMeta, requestPersistence, count } from './db.js';
 import { esc, releasePhotoUrls } from './util.js';
 import * as kits from './views/kits.js';
 
-export const APP_VERSION = '0.3.0';
+export const APP_VERSION = '0.3.1';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
@@ -122,7 +122,19 @@ async function start() {
   await render();
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(err => console.warn('Offline support unavailable', err));
+    // When a new version has been installed, reload once so it shows straight away.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !reloaded) { reloaded = true; location.reload(); }
+    });
+    const reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .catch(err => { console.warn('Offline support unavailable', err); return null; });
+    // iPhone keeps home screen apps paused in the background, so also look for
+    // updates whenever the app is brought back to the front.
+    if (reg) document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+    });
   }
 }
 
