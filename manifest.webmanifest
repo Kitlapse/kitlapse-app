@@ -1,0 +1,16 @@
+{
+  "name": "Kitlapse",
+  "short_name": "Kitlapse",
+  "description": "Manage your scale model kits, paints, detail-up parts and tools.",
+  "start_url": "./#/kits",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1f2a36",
+  "theme_color": "#1f2a36",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

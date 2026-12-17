@@ -1,0 +1,84 @@
+import { getMeta, setMeta, requestPersistence, count } from './db.js';
+
+export const APP_VERSION = '0.1.0';
+
+const view = document.getElementById('view');
+const title = document.getElementById('page-title');
+
+const esc = s => String(s).replace(/[&<>"']/g, c =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const placeholder = (heading, text) => () =>
+  `<div class="empty"><h2>${esc(heading)}</h2><p>${esc(text)}</p></div>`;
+
+const routes = {
+  kits:   { title: 'Kits',   render: placeholder('No kits yet', 'Your stash will live here. Coming in step 1b.') },
+  paints: { title: 'Paints', render: placeholder('No paints yet', 'Your paint rack will live here. Coming in step 1d.') },
+  parts:  { title: 'Detail-up parts', render: placeholder('No parts yet', 'Photo-etch, resin and decals will live here. Coming in step 1e.') },
+  tools:  { title: 'Tools',  render: placeholder('No tools yet', 'Your tools list will live here. Coming in step 1f.') },
+  costs:  { title: 'Costs',  render: placeholder('Nothing to total yet', 'Spending by kit and by month will appear here. Coming in step 1c.') },
+  settings: { title: 'Settings', render: renderSettings },
+};
+
+async function renderSettings() {
+  const opens = (await getMeta('openCount')) || 0;
+  const firstOpened = await getMeta('firstOpened');
+  const persisted = navigator.storage && navigator.storage.persisted
+    ? await navigator.storage.persisted() : null;
+  const standalone = window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true;
+  const kits = await count('kits');
+
+  const yesNo = (v, yes, no) => v ? `<span class="ok">${yes}</span>` : `<span class="bad">${no}</span>`;
+
+  return `
+    <section class="card">
+      <h2>Storage check</h2>
+      <div class="row"><span class="label">Times opened</span><span>${opens}</span></div>
+      <div class="row"><span class="label">First opened</span><span>${firstOpened ? new Date(firstOpened).toLocaleString('en-GB') : '-'}</span></div>
+      <div class="row"><span class="label">Kits stored</span><span>${kits}</span></div>
+      <div class="row"><span class="label">Protected storage</span><span>${persisted === null ? 'Not supported' : yesNo(persisted, 'Yes', 'No')}</span></div>
+      <p class="small">"Times opened" should go up by one each time you close and reopen the app. If it does, data is being saved on your phone.</p>
+    </section>
+    <section class="card">
+      <h2>App</h2>
+      <div class="row"><span class="label">Running from home screen</span><span>${yesNo(standalone, 'Yes', 'No, in browser')}</span></div>
+      <div class="row"><span class="label">Version</span><span>${APP_VERSION}</span></div>
+    </section>
+    <section class="card">
+      <h2>Backup</h2>
+      <p class="small">Export and import will be added in step 1g.</p>
+    </section>`;
+}
+
+async function render() {
+  const key = (location.hash.replace(/^#\/?/, '') || 'kits').split('/')[0];
+  const route = routes[key] || routes.kits;
+  title.textContent = route.title;
+  document.title = `${route.title} · Kitlapse`;
+  document.querySelectorAll('.tabbar a').forEach(a =>
+    a.classList.toggle('active', a.dataset.tab === key));
+  view.innerHTML = await route.render();
+  window.scrollTo(0, 0);
+}
+
+document.getElementById('settings-btn').addEventListener('click', () => {
+  location.hash = location.hash === '#/settings' ? '#/kits' : '#/settings';
+});
+window.addEventListener('hashchange', render);
+
+async function start() {
+  // Count app opens, so we can confirm storage survives closing the app.
+  await setMeta('openCount', ((await getMeta('openCount')) || 0) + 1);
+  if (!(await getMeta('firstOpened'))) await setMeta('firstOpened', Date.now());
+  requestPersistence().catch(() => {});
+  await render();
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(err => console.warn('Offline support unavailable', err));
+  }
+}
+
+start().catch(err => {
+  view.innerHTML = `<div class="empty"><h2>Something went wrong</h2><p>${esc(err.message || err)}</p></div>`;
+});
