@@ -1,6 +1,6 @@
 // Offline support: keeps a copy of the app's files so it opens without signal
 // (useful in a model shop). Bump CACHE when any file below changes.
-const CACHE = 'kitlapse-v0.2.2';
+const CACHE = 'kitlapse-v0.3.0';
 const FILES = [
   './',
   'index.html',
@@ -31,6 +31,8 @@ self.addEventListener('activate', event => {
 // Network first, so updates show up straight away; fall back to the cached copy offline.
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
+  // Let Safari load video itself: it needs partial (range) requests that a cached copy can't answer.
+  if (event.request.url.endsWith('.mp4')) return;
   event.respondWith(
     fetch(event.request)
       .then(res => {

@@ -2,7 +2,7 @@ import { getMeta, setMeta, requestPersistence, count } from './db.js';
 import { esc, releasePhotoUrls } from './util.js';
 import * as kits from './views/kits.js';
 
-export const APP_VERSION = '0.2.2';
+export const APP_VERSION = '0.3.0';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
@@ -49,9 +49,18 @@ async function renderSettings(v) {
       <div class="row"><span class="label">Version</span><span>${APP_VERSION}</span></div>
     </section>
     <section class="card">
+      <h2>Intro</h2>
+      <label class="switch-row"><span>Play KITLAPSE intro when the app opens</span>
+        <input type="checkbox" id="intro-toggle" ${localStorage.getItem('introOff') === '1' ? '' : 'checked'}></label>
+    </section>
+    <section class="card">
       <h2>Backup</h2>
       <p class="small">Export and import will be added in step 1g.</p>
     </section>`;
+  v.querySelector('#intro-toggle').addEventListener('change', e => {
+    if (e.target.checked) localStorage.removeItem('introOff');
+    else localStorage.setItem('introOff', '1');
+  });
 }
 
 async function render() {
@@ -83,7 +92,29 @@ function showError(err) {
   view.innerHTML = `<div class="empty"><h2>Something went wrong</h2><p>${esc(err.message || err)}</p></div>`;
 }
 
+// Intro video shown over the app while it loads. It goes away when the video
+// ends, when tapped, or after 7 seconds if the video can't play (e.g. offline).
+function setupSplash() {
+  const splash = document.getElementById('splash');
+  if (!splash) return;
+  const video = splash.querySelector('video');
+  let gone = false;
+  const close = () => {
+    if (gone) return;
+    gone = true;
+    splash.classList.add('hide');
+    setTimeout(() => splash.remove(), 450);
+  };
+  splash.addEventListener('click', close);
+  video.addEventListener('ended', close);
+  video.addEventListener('error', close);
+  setTimeout(close, 7000);
+  const p = video.play();
+  if (p && p.catch) p.catch(close);
+}
+
 async function start() {
+  setupSplash();
   // Count app opens, so we can confirm storage survives closing the app.
   await setMeta('openCount', ((await getMeta('openCount')) || 0) + 1);
   if (!(await getMeta('firstOpened'))) await setMeta('firstOpened', Date.now());

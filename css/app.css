@@ -186,3 +186,19 @@ main {
 .btn.danger { background: transparent; color: var(--warn); border: 1px solid var(--warn); }
 .link-btn { background: none; border: 0; color: var(--accent-text); font: inherit; padding: 4px; align-self: flex-start; text-decoration: none; }
 .link-btn.center { align-self: center; }
+
+/* ---------- Intro / loading screen ---------- */
+#splash {
+  position: fixed; inset: 0; z-index: 100;
+  display: grid; place-items: center;
+  background: #000;
+  transition: opacity .4s ease;
+}
+#splash.hide { opacity: 0; pointer-events: none; }
+#splash video { width: 100%; max-height: 100%; object-fit: contain; background: #000; }
+#splash .skip {
+  position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 28px);
+  text-align: center; font-size: 13px; color: #F3F1EC; opacity: .55;
+}
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; }
+.switch-row input { width: 22px; height: 22px; accent-color: var(--accent); }

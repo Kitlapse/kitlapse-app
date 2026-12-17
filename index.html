@@ -16,6 +16,11 @@
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+  <div id="splash" aria-label="KITLAPSE intro">
+    <video id="intro-video" src="media/intro.mp4" muted playsinline autoplay preload="auto"></video>
+    <span class="skip">Tap to skip</span>
+  </div>
+  <script>if (localStorage.getItem('introOff') === '1') document.getElementById('splash').remove();</script>
   <header class="topbar">
     <img id="brand-logo" src="icons/logo-dark.png" alt="KITLAPSE" width="180" height="45" hidden>
     <h1 id="page-title">Kits</h1>
