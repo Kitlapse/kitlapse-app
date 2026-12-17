@@ -3,7 +3,7 @@ import { esc, releasePhotoUrls } from './util.js';
 import * as kits from './views/kits.js';
 import * as paints from './views/paints.js';
 
-export const APP_VERSION = '0.5.1';
+export const APP_VERSION = '0.5.2';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
@@ -136,7 +136,33 @@ function setupSplash() {
   if (p && p.catch) p.catch(close);
 }
 
+// iPhone: when the keyboard opens, iOS shifts the whole page up to keep the
+// box you're typing in visible, and doesn't always shift it back when the
+// keyboard closes, leaving the tab bar stranded with a gap under it. When
+// typing ends (and no other box has taken over), put the page back.
+function fixKeyboardShift() {
+  const reset = () => {
+    const a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; // moved to another box
+    if (window.scrollY || document.documentElement.scrollTop || document.body.scrollTop) {
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    }
+  };
+  document.addEventListener('focusout', () => setTimeout(reset, 120));
+  if (window.visualViewport) {
+    let lastHeight = window.visualViewport.height;
+    window.visualViewport.addEventListener('resize', () => {
+      const h = window.visualViewport.height;
+      if (h > lastHeight) setTimeout(reset, 120); // keyboard went away
+      lastHeight = h;
+    });
+  }
+}
+
 async function start() {
+  fixKeyboardShift();
   setupSplash();
   // Count app opens, so we can confirm storage survives closing the app.
   await setMeta('openCount', ((await getMeta('openCount')) || 0) + 1);
