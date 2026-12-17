@@ -9,7 +9,8 @@ export const STATUSES = [
 ];
 const statusLabel = id => (STATUSES.find(s => s.id === id) || STATUSES[0]).label;
 
-const SCALES = ['1/24', '1/32', '1/35', '1/48', '1/72', '1/144', '1/350', '1/700', '1/12', '1/16', '1/20', '1/25'];
+const SCALES = ['1/6', '1/8', '1/12', '1/16', '1/20', '1/24', '1/25', '1/32', '1/35', '1/43', '1/48', '1/72', '1/144', '1/350', '1/700'];
+const TYPES = ['Road Cars', 'Race Cars', 'Rally Cars', 'Motorcycles', 'Aircraft', 'Military Vehicles', 'Ships', 'Figures', 'Sci-Fi / Mecha'];
 
 // Makers always offered in the dropdown; any others you've used are added.
 const MAKERS = ['Alpha Models', 'Aoshima', 'Beemax', 'Heller', 'Italeri', 'Tamiya'];
@@ -44,8 +45,6 @@ function dateLine(k) {
   return '';
 }
 
-const TAMIYA_SEARCH = 'https://www.tamiya.com/english/search_result.html?search_language=english&q=';
-
 // Remember the search and filter while moving between pages.
 const listState = { q: '', status: 'all' };
 
@@ -77,7 +76,7 @@ export async function renderList(view) {
     const q = listState.q.trim().toLowerCase();
     const shown = kits.filter(k =>
       (listState.status === 'all' || k.status === listState.status) &&
-      (!q || [k.name, k.manufacturer, k.scale, k.kitNumber, k.notes].some(v => (v || '').toLowerCase().includes(q))));
+      (!q || [k.name, k.manufacturer, k.type, k.scale, k.kitNumber, k.notes].some(v => (v || '').toLowerCase().includes(q))));
 
     if (!kits.length) {
       listEl.innerHTML = `<li class="empty"><h2>No kits yet</h2><p>Tap + to add your first kit.</p></li>`;
@@ -93,7 +92,7 @@ export async function renderList(view) {
           ${k.photo ? `<img class="thumb" src="${photoUrl(k.photo)}" alt="">` : `<div class="thumb none"></div>`}
           <div class="item-main">
             <div class="item-title">${esc(k.name || 'Untitled kit')}</div>
-            <div class="item-sub">${esc([k.manufacturer, k.scale, k.kitNumber && '#' + k.kitNumber].filter(Boolean).join(' · '))}</div>
+            <div class="item-sub">${esc([k.manufacturer, k.type, k.scale, k.kitNumber && '#' + k.kitNumber].filter(Boolean).join(' · '))}</div>
             ${dateLine(k) ? `<div class="item-sub item-date">${esc(dateLine(k))}</div>` : ''}
           </div>
           <span class="badge s-${esc(k.status)}">${esc(statusLabel(k.status))}</span>
@@ -115,7 +114,7 @@ export async function renderList(view) {
 export async function renderForm(view, id) {
   const isNew = id === 'new';
   const kit = isNew
-    ? { id: newId(), name: '', manufacturer: '', scale: '', kitNumber: '', status: 'stash', started: '', finished: '', notes: '', photo: null }
+    ? { id: newId(), name: '', manufacturer: '', scale: '', kitNumber: '', type: '', status: 'stash', started: '', finished: '', notes: '', photo: null }
     : await get('kits', id);
 
   if (!kit) {
@@ -124,9 +123,25 @@ export async function renderForm(view, id) {
   }
 
   // Manufacturers you've already used, offered as suggestions.
-  const used = (await getAll('kits')).map(k => k.manufacturer).filter(Boolean);
-  const makers = [...new Set([...MAKERS, ...used, kit.manufacturer].filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b, 'en-GB', { sensitivity: 'base' }));
+  // Each dropdown offers the standard list plus anything you've typed via "Other…" before.
+  const allKits = await getAll('kits');
+  const withUsed = (base, field) => {
+    const extra = allKits.map(k => k[field]).concat(kit[field]).filter(v => v && !base.includes(v));
+    return [...base, ...new Set(extra)];
+  };
+  const byName = (a, b) => a.localeCompare(b, 'en-GB', { sensitivity: 'base' });
+  const makers = withUsed(MAKERS, 'manufacturer').sort(byName);
+  const types = withUsed(TYPES, 'type');
+  const scaleNum = v => { const m = /1\s*[\/:]\s*(\d+)/.exec(v); return m ? +m[1] : Infinity; };
+  const scales = withUsed(SCALES, 'scale').sort((a, b) => scaleNum(a) - scaleNum(b) || byName(a, b));
+  // A dropdown with "Other…", which reveals a box to type a new value.
+  const pick = (field, label, options, otherLabel, placeholder) => `
+      <label>${label}<select name="${field}Pick">
+          <option value="">Choose…</option>
+          ${options.map(o => `<option value="${esc(o)}" ${o === kit[field] ? 'selected' : ''}>${esc(o)}</option>`).join('')}
+          <option value="${OTHER}">Other…</option>
+        </select></label>
+      <label class="other-box" hidden>${otherLabel}<input name="${field}Other" placeholder="${placeholder}"></label>`;
   let photo = kit.photo || null;
 
   view.innerHTML = `
@@ -138,18 +153,13 @@ export async function renderForm(view, id) {
       ${photo ? `<button type="button" class="link-btn" id="photo-remove">Remove photo</button>` : ''}
 
       <label>Name<input name="name" required value="${esc(kit.name)}" placeholder="e.g. Spitfire Mk.IXc"></label>
-      <label>Manufacturer<select name="makerPick">
-          <option value="">Choose…</option>
-          ${makers.map(m => `<option value="${esc(m)}" ${m === kit.manufacturer ? 'selected' : ''}>${esc(m)}</option>`).join('')}
-          <option value="${OTHER}">Other…</option>
-        </select></label>
-      <label id="maker-other" hidden>New manufacturer<input name="makerOther" placeholder="Type the maker's name"></label>
+      ${pick('manufacturer', 'Manufacturer', makers, 'New manufacturer', "Type the maker's name")}
+      ${pick('type', 'Type', types, 'New type', 'e.g. Trucks')}
       <div class="two">
-        <label>Scale<input name="scale" list="scales" value="${esc(kit.scale)}" placeholder="1/48" inputmode="text">
-          <datalist id="scales">${SCALES.map(s => `<option value="${s}">`).join('')}</datalist></label>
-        <label>Kit number<input name="kitNumber" value="${esc(kit.kitNumber)}" placeholder="e.g. 82163"></label>
+        <div class="col"><label>Kit number<input name="kitNumber" value="${esc(kit.kitNumber)}" placeholder="e.g. 82163"></label></div>
+        <div class="col">${pick('scale', 'Scale', scales, 'Other scale', 'e.g. 1/9')}</div>
       </div>
-      <a class="link-btn" id="tamiya-lookup" target="_blank" rel="noopener" hidden>Look up on Tamiya ↗</a>
+      <label>Notes<textarea name="notes" rows="3" placeholder="Anything worth remembering">${esc(kit.notes)}</textarea></label>
       <fieldset class="seg">
         <legend>Status</legend>
         ${STATUSES.map(s => `
@@ -160,7 +170,6 @@ export async function renderForm(view, id) {
         <label id="finished-wrap">Finished<input type="date" name="finished" value="${esc(kit.finished || '')}"></label>
       </div>
       <p class="hint" id="build-time" hidden></p>
-      <label>Notes<textarea name="notes" rows="3" placeholder="Anything worth remembering">${esc(kit.notes)}</textarea></label>
 
       <button class="btn wide" type="submit">${isNew ? 'Add kit' : 'Save changes'}</button>
       ${isNew ? '' : `<button type="button" class="btn danger wide" id="delete-kit">Delete kit</button>`}
@@ -169,15 +178,16 @@ export async function renderForm(view, id) {
 
   const form = view.querySelector('#kit-form');
 
-  // Tamiya lookup: opens Tamiya's own site search with the kit number,
-  // or the name if there's no number. Shown when the maker is Tamiya or blank.
   const el = form.elements;
-  const makerOther = view.querySelector('#maker-other');
-  const makerValue = () => el.makerPick.value === OTHER ? el.makerOther.value.trim() : el.makerPick.value;
-  el.makerPick.addEventListener('change', () => {
-    makerOther.hidden = el.makerPick.value !== OTHER;
-    if (!makerOther.hidden) el.makerOther.focus();
-    updateLookup();
+  // Value of a dropdown field, or what was typed if "Other…" is chosen.
+  const pickValue = field => el[field + 'Pick'].value === OTHER ? el[field + 'Other'].value.trim() : el[field + 'Pick'].value;
+  ['manufacturer', 'type', 'scale'].forEach(field => {
+    const sel = el[field + 'Pick'];
+    const box = el[field + 'Other'].closest('label');
+    sel.addEventListener('change', () => {
+      box.hidden = sel.value !== OTHER;
+      if (!box.hidden) el[field + 'Other'].focus();
+    });
   });
 
   // Started shows for In progress and Done; Finished for Done only.
@@ -203,16 +213,6 @@ export async function renderForm(view, id) {
   el.started.addEventListener('change', () => updateDates(false));
   el.finished.addEventListener('change', () => updateDates(false));
   updateDates(false);
-
-  const lookup = view.querySelector('#tamiya-lookup');
-  const updateLookup = () => {
-    const maker = makerValue().toLowerCase();
-    const q = form.elements.kitNumber.value.trim() || form.elements.name.value.trim();
-    lookup.hidden = !q || (maker && !maker.includes('tamiya'));
-    lookup.href = TAMIYA_SEARCH + encodeURIComponent(q);
-  };
-  ['makerOther', 'kitNumber', 'name'].forEach(n => el[n].addEventListener('input', updateLookup));
-  updateLookup();
 
   const photoBox = view.querySelector('#photo-box');
 
@@ -242,8 +242,9 @@ export async function renderForm(view, id) {
     await put('kits', {
       ...kit,
       name: f.get('name').trim(),
-      manufacturer: makerValue(),
-      scale: f.get('scale').trim(),
+      manufacturer: pickValue('manufacturer'),
+      type: pickValue('type'),
+      scale: pickValue('scale'),
       kitNumber: f.get('kitNumber').trim(),
       status: f.get('status') || 'stash',
       started: el.started.value || '',

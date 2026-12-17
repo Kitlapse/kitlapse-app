@@ -2,7 +2,7 @@ import { getMeta, setMeta, requestPersistence, count } from './db.js';
 import { esc, releasePhotoUrls } from './util.js';
 import * as kits from './views/kits.js';
 
-export const APP_VERSION = '0.3.5';
+export const APP_VERSION = '0.3.6';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
@@ -105,11 +105,31 @@ function setupSplash() {
     splash.classList.add('hide');
     setTimeout(() => splash.remove(), 450);
   };
-  video.addEventListener('playing', () => splash.classList.add('playing'), { once: true });
+  // Play the 6 s animation at double speed, so it lasts about 3 s.
+  const SPEED = 2;
+  const setSpeed = () => { video.defaultPlaybackRate = SPEED; video.playbackRate = SPEED; };
+  setSpeed();
+  video.addEventListener('loadedmetadata', setSpeed);
+  video.addEventListener('play', setSpeed);
+
+  // Tagline follows the video's own clock (in seconds of the original video),
+  // so it only shows while the logo is on screen, however late playback starts.
+  const tagline = splash.querySelector('.intro-tagline');
+  const fade = t => t < 2.9 || t > 5.9 ? 0
+    : t < 3.5 ? (t - 2.9) / 0.6
+    : t < 5.2 ? 1
+    : (5.9 - t) / 0.7;
+  const tick = () => {
+    if (gone) return;
+    if (tagline) tagline.style.opacity = (0.75 * fade(video.currentTime)).toFixed(3);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+
   splash.addEventListener('click', close);
   video.addEventListener('ended', close);
   video.addEventListener('error', close);
-  setTimeout(close, 7000);
+  setTimeout(close, 5000);
   const p = video.play();
   if (p && p.catch) p.catch(close);
 }
