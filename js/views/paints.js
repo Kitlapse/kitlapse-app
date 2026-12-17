@@ -1,0 +1,234 @@
+import { getAll, get, put, remove, newId } from '../db.js';
+import { esc } from '../util.js';
+
+export const STOCK = [
+  { id: 'got',  label: 'Got' },
+  { id: 'low',  label: 'Low' },
+  { id: 'need', label: 'Need' },
+];
+const stockLabel = id => (STOCK.find(s => s.id === id) || STOCK[0]).label;
+
+// Brands always offered in the dropdown; any others you've used are added.
+const BRANDS = ['AK', 'Humbrol', 'Mr Hobby', 'Revell', 'Tamiya', 'Vallejo'];
+const TYPES = ['Acrylic', 'Lacquer', 'Enamel', 'Spray can'];
+const FINISHES = ['Flat', 'Gloss', 'Semi-gloss', 'Metallic', 'Clear'];
+const OTHER = '__other';
+
+const byName = (a, b) => (a || '').localeCompare(b || '', 'en-GB', { sensitivity: 'base' });
+// Natural order for codes, so XF-2 comes before XF-10.
+const byCode = (a, b) => (a.code || '').localeCompare(b.code || '', 'en-GB', { numeric: true, sensitivity: 'base' }) || byName(a.name, b.name);
+export const money = n => '£' + Number(n).toFixed(2);
+
+const FILTERS = [
+  { id: 'all',  label: 'All',           test: () => true },
+  { id: 'got',  label: 'Got',           test: p => p.stock === 'got' },
+  { id: 'low',  label: 'Low',           test: p => p.stock === 'low' },
+  { id: 'shop', label: 'Shopping list', test: p => p.stock === 'need' || p.stock === 'low' },
+];
+
+// Remember the search and filter while moving between pages.
+const listState = { q: '', filter: 'all' };
+
+// ---------- List ----------
+
+export async function renderList(view) {
+  const paints = await getAll('paints');
+
+  const counts = {};
+  for (const f of FILTERS) counts[f.id] = paints.filter(f.test).length;
+
+  view.innerHTML = `
+    <div class="search">
+      <input type="search" id="paint-search" placeholder="Search code, name, brand" value="${esc(listState.q)}" autocomplete="off">
+    </div>
+    <div class="chips" role="tablist">
+      ${FILTERS.map(f => `
+        <button class="chip ${listState.filter === f.id ? 'on' : ''}" data-filter="${f.id}">
+          ${esc(f.label)} <span>${counts[f.id]}</span>
+        </button>`).join('')}
+    </div>
+    <div id="paint-list"></div>
+    <a class="fab" href="#/paints/new" aria-label="Add paint">+</a>`;
+
+  const listEl = view.querySelector('#paint-list');
+
+  const draw = () => {
+    const q = listState.q.trim().toLowerCase();
+    const filter = FILTERS.find(f => f.id === listState.filter) || FILTERS[0];
+    const shown = paints.filter(p => filter.test(p) &&
+      (!q || [p.brand, p.code, p.name, p.type, p.finish, p.notes].some(v => (v || '').toLowerCase().includes(q))));
+
+    if (!paints.length) {
+      listEl.innerHTML = `<div class="empty"><h2>No paints yet</h2><p>Tap + to add your first paint.</p></div>`;
+      return;
+    }
+    if (!shown.length) {
+      listEl.innerHTML = `<div class="empty"><p>${listState.filter === 'shop' && !q ? 'Nothing to buy. Paints marked Low or Need show here.' : 'No paints match.'}</p></div>`;
+      return;
+    }
+
+    // Group by brand, brands A-Z, paints by code within each brand.
+    const groups = new Map();
+    for (const p of shown) {
+      const b = p.brand || 'No brand';
+      if (!groups.has(b)) groups.set(b, []);
+      groups.get(b).push(p);
+    }
+    const brands = [...groups.keys()].sort(byName);
+    listEl.innerHTML = brands.map(b => `
+      <h3 class="group-head">${esc(b)} <span>${groups.get(b).length}</span></h3>
+      <ul class="list">
+        ${groups.get(b).sort(byCode).map(p => `
+          <li>
+            <a class="item" href="#/paints/${encodeURIComponent(p.id)}">
+              <span class="swatch ${p.colour ? '' : 'none'}" ${p.colour ? `style="background:${esc(p.colour)}"` : ''}></span>
+              <div class="item-main">
+                <div class="item-title">${esc([p.code, p.name].filter(Boolean).join(' ') || 'Untitled paint')}</div>
+                <div class="item-sub">${esc([p.type, p.finish, p.price != null && p.price !== '' ? money(p.price) : ''].filter(Boolean).join(' · '))}</div>
+              </div>
+              <span class="badge k-${esc(p.stock)}">${esc(stockLabel(p.stock))}</span>
+            </a>
+          </li>`).join('')}
+      </ul>`).join('');
+  };
+  draw();
+
+  view.querySelector('#paint-search').addEventListener('input', e => { listState.q = e.target.value; draw(); });
+  view.querySelectorAll('.chip').forEach(btn => btn.addEventListener('click', () => {
+    listState.filter = btn.dataset.filter;
+    view.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b === btn));
+    draw();
+  }));
+}
+
+// ---------- Add / edit ----------
+
+export async function renderForm(view, id) {
+  const isNew = id === 'new';
+  const paint = isNew
+    ? { id: newId(), brand: '', code: '', name: '', type: '', finish: '', stock: 'got', colour: '', price: '', notes: '' }
+    : await get('paints', id);
+
+  if (!paint) {
+    view.innerHTML = `<div class="empty"><h2>Paint not found</h2><p><a href="#/paints">Back to paints</a></p></div>`;
+    return { title: 'Paint' };
+  }
+
+  // The brand dropdown offers the standard list plus any brand typed via "Other…" before.
+  const allPaints = await getAll('paints');
+  const extra = allPaints.map(p => p.brand).concat(paint.brand).filter(v => v && !BRANDS.includes(v));
+  const brands = [...BRANDS, ...new Set(extra)].sort(byName);
+  // New paints start with the brand you used last, since you often add several from one range.
+  const lastBrand = isNew && allPaints.length
+    ? allPaints.slice().sort((a, b) => (b.created || 0) - (a.created || 0))[0].brand : '';
+  const brandNow = paint.brand || lastBrand || '';
+
+  const options = (list, current) => `<option value="">Choose…</option>` +
+    list.map(o => `<option value="${esc(o)}" ${o === current ? 'selected' : ''}>${esc(o)}</option>`).join('');
+  let colour = paint.colour || '';
+
+  view.innerHTML = `
+    <form class="form" id="paint-form" autocomplete="off">
+      <label>Brand<select name="brandPick">
+          ${options(brands, brandNow)}
+          <option value="${OTHER}">Other…</option>
+        </select></label>
+      <label class="other-box" hidden>New brand<input name="brandOther" placeholder="Type the brand name"></label>
+      <div class="two">
+        <label>Code<input name="code" value="${esc(paint.code)}" placeholder="e.g. XF-1" autocapitalize="characters"></label>
+        <label>Name<input name="name" value="${esc(paint.name)}" placeholder="e.g. Flat Black"></label>
+      </div>
+      <div class="two">
+        <label>Type<select name="type">${options(TYPES, paint.type)}</select></label>
+        <label>Finish<select name="finish">${options(FINISHES, paint.finish)}</select></label>
+      </div>
+      <fieldset class="seg seg-3">
+        <legend>Stock</legend>
+        ${STOCK.map(s => `
+          <label><input type="radio" name="stock" value="${s.id}" ${paint.stock === s.id ? 'checked' : ''}><span>${esc(s.label)}</span></label>`).join('')}
+      </fieldset>
+      <div class="two">
+        <div class="col">
+          <label>Colour
+            <span class="colour-pick">
+              <span class="swatch big ${colour ? '' : 'none'}" id="colour-swatch" ${colour ? `style="background:${esc(colour)}"` : ''}></span>
+              <span id="colour-text">${colour ? 'Change' : 'Choose'}</span>
+              <input type="color" name="colour" value="${esc(colour || '#808080')}">
+            </span>
+          </label>
+          <button type="button" class="link-btn" id="colour-clear" ${colour ? '' : 'hidden'}>No colour</button>
+        </div>
+        <label>Price (£)<input name="price" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(paint.price ?? '')}" placeholder="optional"></label>
+      </div>
+      <label>Notes<textarea name="notes" rows="3" placeholder="e.g. thinning ratio, where it's stored">${esc(paint.notes)}</textarea></label>
+
+      <button class="btn wide" type="submit">${isNew ? 'Add paint' : 'Save changes'}</button>
+      ${isNew ? '' : `<button type="button" class="btn danger wide" id="delete-paint">Delete paint</button>`}
+      <a class="link-btn center" href="#/paints">Cancel</a>
+    </form>`;
+
+  const form = view.querySelector('#paint-form');
+  const el = form.elements;
+
+  const brandBox = el.brandOther.closest('label');
+  el.brandPick.addEventListener('change', () => {
+    brandBox.hidden = el.brandPick.value !== OTHER;
+    if (!brandBox.hidden) el.brandOther.focus();
+  });
+  const brandValue = () => el.brandPick.value === OTHER ? el.brandOther.value.trim() : el.brandPick.value;
+
+  // Colour picker: the swatch shows the chosen colour; "No colour" clears it.
+  const swatch = view.querySelector('#colour-swatch');
+  const colourText = view.querySelector('#colour-text');
+  const clearBtn = view.querySelector('#colour-clear');
+  const showColour = () => {
+    swatch.classList.toggle('none', !colour);
+    swatch.style.background = colour || '';
+    colourText.textContent = colour ? 'Change' : 'Choose';
+    clearBtn.hidden = !colour;
+  };
+  el.colour.addEventListener('input', () => { colour = el.colour.value; showColour(); });
+  el.colour.addEventListener('change', () => { colour = el.colour.value; showColour(); });
+  clearBtn.addEventListener('click', () => { colour = ''; showColour(); });
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const brand = brandValue();
+    const code = el.code.value.trim().toUpperCase();
+    const name = el.name.value.trim();
+    if (!code && !name) {
+      alert('Give the paint a code or a name.');
+      return;
+    }
+    // Warn about a second entry for the same paint.
+    const same = code && allPaints.find(p => p.id !== paint.id &&
+      (p.code || '').toUpperCase() === code && byName(p.brand, brand) === 0);
+    if (same && !confirm(`${brand || 'This brand'} ${code} is already in your paints. Add it again?`)) return;
+
+    const price = el.price.value.trim();
+    const now = Date.now();
+    await put('paints', {
+      ...paint,
+      brand, code, name,
+      type: el.type.value,
+      finish: el.finish.value,
+      stock: (form.querySelector('input[name=stock]:checked') || {}).value || 'got',
+      colour,
+      price: price === '' ? '' : Math.round(parseFloat(price) * 100) / 100,
+      notes: el.notes.value.trim(),
+      created: paint.created || now,
+      updated: now,
+    });
+    location.hash = '#/paints';
+  });
+
+  const del = view.querySelector('#delete-paint');
+  if (del) del.addEventListener('click', async () => {
+    const label = [paint.code, paint.name].filter(Boolean).join(' ') || 'this paint';
+    if (!confirm(`Delete "${label}"? This can't be undone.`)) return;
+    await remove('paints', paint.id);
+    location.hash = '#/paints';
+  });
+
+  return { title: isNew ? 'Add paint' : 'Edit paint' };
+}

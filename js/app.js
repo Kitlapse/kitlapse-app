@@ -1,8 +1,9 @@
 import { getMeta, setMeta, requestPersistence, count } from './db.js';
 import { esc, releasePhotoUrls } from './util.js';
 import * as kits from './views/kits.js';
+import * as paints from './views/paints.js';
 
-export const APP_VERSION = '0.3.6';
+export const APP_VERSION = '0.5.0';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
@@ -16,7 +17,7 @@ const placeholder = (heading, text) => v => {
 // render may return { title } to override the title (e.g. "Edit kit").
 const routes = {
   kits:   { title: 'Kits', render: (v, id) => id ? kits.renderForm(v, id) : kits.renderList(v) },
-  paints: { title: 'Paints', render: placeholder('No paints yet', 'Your paint rack will live here. Coming in step 1d.') },
+  paints: { title: 'Paints', render: (v, id) => id ? paints.renderForm(v, id) : paints.renderList(v) },
   parts:  { title: 'Detail-up parts', render: placeholder('No parts yet', 'Photo-etch, resin and decals will live here. Coming in step 1e.') },
   tools:  { title: 'Tools', render: placeholder('No tools yet', 'Your tools list will live here. Coming in step 1f.') },
   costs:  { title: 'Costs', render: placeholder('Nothing to total yet', 'Spending by kit and by month will appear here. Coming in step 1c.') },
@@ -31,6 +32,7 @@ async function renderSettings(v) {
   const standalone = window.matchMedia('(display-mode: standalone)').matches ||
     window.navigator.standalone === true;
   const kitCount = await count('kits');
+  const paintCount = await count('paints');
 
   const yesNo = (val, yes, no) => val ? `<span class="ok">${yes}</span>` : `<span class="bad">${no}</span>`;
 
@@ -40,6 +42,7 @@ async function renderSettings(v) {
       <div class="row"><span class="label">Times opened</span><span>${opens}</span></div>
       <div class="row"><span class="label">First opened</span><span>${firstOpened ? new Date(firstOpened).toLocaleString('en-GB') : '-'}</span></div>
       <div class="row"><span class="label">Kits stored</span><span>${kitCount}</span></div>
+      <div class="row"><span class="label">Paints stored</span><span>${paintCount}</span></div>
       <div class="row"><span class="label">Protected storage</span><span>${persisted === null ? 'Not supported' : yesNo(persisted, 'Yes', 'No')}</span></div>
       <p class="small">"Times opened" should go up by one each time you close and reopen the app. If it does, data is being saved on your phone.</p>
     </section>

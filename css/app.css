@@ -233,3 +233,29 @@ main > * { flex: none; }
 }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; }
 .switch-row input { width: 22px; height: 22px; accent-color: var(--accent); }
+
+/* ---------- Paints (step 1d) ---------- */
+.group-head {
+  margin: 6px 2px 8px; font-family: var(--heading-font); font-size: 15px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .5px;
+}
+.group-head span { color: var(--muted); font-weight: 500; margin-left: 4px; }
+.swatch {
+  flex: none; width: 34px; height: 34px; border-radius: 50%;
+  border: 1px solid rgba(128,128,128,.45);
+}
+.swatch.none { background: repeating-linear-gradient(45deg, var(--line) 0 4px, transparent 4px 8px); }
+.swatch.big { width: 30px; height: 30px; }
+.badge.k-got { background: var(--line); color: var(--text); }
+.badge.k-low { background: transparent; color: var(--text); border: 1px solid var(--muted); }
+.badge.k-need { background: var(--brand-blue); color: #fff; }
+.seg.seg-3 { grid-template-columns: repeat(3, 1fr); }
+.colour-pick {
+  position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px;
+  padding: 6px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface); color: var(--text); font-size: 16px; font-weight: 400;
+}
+.colour-pick input[type=color] {
+  position: absolute; inset: 0; width: 100% !important; height: 100%; opacity: 0;
+  padding: 0 !important; border: 0 !important; cursor: pointer;
+}
