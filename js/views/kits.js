@@ -11,6 +11,8 @@ const statusLabel = id => (STATUSES.find(s => s.id === id) || STATUSES[0]).label
 
 const SCALES = ['1/24', '1/32', '1/35', '1/48', '1/72', '1/144', '1/350', '1/700', '1/12', '1/16', '1/20', '1/25'];
 
+const TAMIYA_SEARCH = 'https://www.tamiya.com/english/search_result.html?search_language=english&q=';
+
 // Remember the search and filter while moving between pages.
 const listState = { q: '', status: 'all' };
 
@@ -107,6 +109,7 @@ export async function renderForm(view, id) {
           <datalist id="scales">${SCALES.map(s => `<option value="${s}">`).join('')}</datalist></label>
         <label>Kit number<input name="kitNumber" value="${esc(kit.kitNumber)}" placeholder="e.g. 82163"></label>
       </div>
+      <a class="link-btn" id="tamiya-lookup" target="_blank" rel="noopener" hidden>Look up on Tamiya ↗</a>
       <fieldset class="seg">
         <legend>Status</legend>
         ${STATUSES.map(s => `
@@ -120,6 +123,19 @@ export async function renderForm(view, id) {
     </form>`;
 
   const form = view.querySelector('#kit-form');
+
+  // Tamiya lookup: opens Tamiya's own site search with the kit number,
+  // or the name if there's no number. Shown when the maker is Tamiya or blank.
+  const lookup = view.querySelector('#tamiya-lookup');
+  const updateLookup = () => {
+    const maker = form.elements.manufacturer.value.trim().toLowerCase();
+    const q = form.elements.kitNumber.value.trim() || form.elements.name.value.trim();
+    lookup.hidden = !q || (maker && !maker.includes('tamiya'));
+    lookup.href = TAMIYA_SEARCH + encodeURIComponent(q);
+  };
+  ['manufacturer', 'kitNumber', 'name'].forEach(n => form.elements[n].addEventListener('input', updateLookup));
+  updateLookup();
+
   const photoBox = view.querySelector('#photo-box');
 
   view.querySelector('#photo-input').addEventListener('change', async e => {
