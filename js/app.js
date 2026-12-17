@@ -2,7 +2,7 @@ import { getMeta, setMeta, requestPersistence, count } from './db.js';
 import { esc, releasePhotoUrls } from './util.js';
 import * as kits from './views/kits.js';
 
-export const APP_VERSION = '0.2.0';
+export const APP_VERSION = '0.2.1';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');

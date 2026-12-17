@@ -1,29 +1,35 @@
+/* KITLAPSE brand: Blue #1F5AE0, Black #000000, Off-white #F3F1EC, White #FFFFFF.
+   Record Red #E8312A is kept for the logo's record dot only, so it isn't used in the UI. */
 :root {
-  --bg: #f4f5f7;
-  --surface: #ffffff;
-  --text: #1c232b;
-  --muted: #6b7682;
-  --line: #dde1e6;
-  --accent: #c8541c;
-  --bar: #1f2a36;
-  --bar-text: #ffffff;
-  --tab-idle: #8a96a3;
+  --brand-blue: #1F5AE0;
+  --brand-black: #000000;
+  --brand-offwhite: #F3F1EC;
+  --bg: #F3F1EC;
+  --surface: #FFFFFF;
+  --text: #000000;
+  --muted: #5f5d58;
+  --line: #dedbd3;
+  --accent: #1F5AE0;       /* buttons, active states, links */
+  --accent-text: #1F5AE0;  /* accent used as small text */
+  --bar: #000000;
+  --bar-text: #F3F1EC;
+  --tab-idle: #8a8780;
   --ok: #2f7d4f;
-  --warn: #b3261e;
+  --warn: #a4372c;
+  --heading-font: Bahnschrift, "DIN Alternate", "DIN Condensed", "Barlow", "Roboto Condensed", -apple-system, sans-serif;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #12171d;
-    --surface: #1b222a;
-    --text: #e8ecf0;
-    --muted: #94a0ad;
-    --line: #2b343e;
-    --accent: #e8733a;
-    --bar: #0d1217;
-    --tab-idle: #6f7b88;
+    --bg: #000000;
+    --surface: #121212;
+    --text: #F3F1EC;
+    --muted: #a3a09a;
+    --line: #2a2a2a;
+    --accent-text: #F3F1EC; /* brand rule: small text on black is off-white, not blue */
+    --tab-idle: #77746e;
     --ok: #5cbf86;
-    --warn: #ef6b62;
+    --warn: #e07a70;
   }
 }
 
@@ -43,7 +49,8 @@ body {
   padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
   background: var(--bar); color: var(--bar-text);
 }
-.topbar h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: .2px; }
+.topbar h1 { margin: 0; font-family: var(--heading-font); font-size: 22px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; }
+.topbar { border-bottom: 3px solid var(--brand-blue); }
 .icon-btn {
   width: 40px; height: 40px; margin-right: -8px;
   display: grid; place-items: center;
@@ -71,12 +78,13 @@ main {
   color: var(--tab-idle); font-size: 11px; font-weight: 550;
 }
 .tabbar a svg { width: 26px; height: 26px; }
-.tabbar a.active { color: var(--accent); }
+.tabbar a.active { color: var(--accent-text); }
+.tabbar a.active svg { color: var(--accent); }
 
 .empty {
   margin-top: 18vh; text-align: center; color: var(--muted);
 }
-.empty h2 { color: var(--text); font-size: 18px; margin: 0 0 6px; }
+.empty h2 { font-family: var(--heading-font); color: var(--text); font-size: 18px; margin: 0 0 6px; }
 .empty p { margin: 0 auto; max-width: 28ch; }
 
 .card {
@@ -131,9 +139,9 @@ main {
 .item-sub { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .badge { flex: none; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--line); color: var(--text); }
-.badge.s-building { background: #f6dfc9; color: #8a3b12; }
-.badge.s-done { background: #d5ecdc; color: #1f5c38; }
-.badge.s-wishlist { background: #dfe3f5; color: #2f3c7a; }
+.badge.s-building { background: var(--brand-blue); color: #fff; }
+.badge.s-done { background: var(--text); color: var(--bg); }
+.badge.s-wishlist { background: transparent; color: var(--text); border: 1px solid var(--muted); }
 
 .fab {
   position: fixed; right: 18px; bottom: calc(env(safe-area-inset-bottom) + 80px); z-index: 11;
@@ -174,5 +182,5 @@ main {
 
 .btn.wide { width: 100%; padding: 13px; }
 .btn.danger { background: transparent; color: var(--warn); border: 1px solid var(--warn); }
-.link-btn { background: none; border: 0; color: var(--accent); font: inherit; padding: 4px; align-self: flex-start; text-decoration: none; }
+.link-btn { background: none; border: 0; color: var(--accent-text); font: inherit; padding: 4px; align-self: flex-start; text-decoration: none; }
 .link-btn.center { align-self: center; }
