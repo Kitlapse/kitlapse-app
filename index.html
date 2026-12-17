@@ -17,7 +17,10 @@
 </head>
 <body>
   <div id="splash" aria-label="KITLAPSE intro">
-    <video id="intro-video" src="media/intro-v2.mp4" muted playsinline autoplay preload="auto"></video>
+    <div class="intro-frame">
+      <video id="intro-video" src="media/intro-v3.mp4" muted playsinline autoplay preload="auto"></video>
+      <div class="intro-tagline">Model Kit Inventory</div>
+    </div>
     <span class="skip">Tap to skip</span>
   </div>
   <script>if (localStorage.getItem('introOff') === '1') document.getElementById('splash').remove();</script>

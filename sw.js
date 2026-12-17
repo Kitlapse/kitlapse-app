@@ -1,6 +1,6 @@
 // Offline support: keeps a copy of the app's files so it opens without signal
 // (useful in a model shop). Bump CACHE when any file below changes.
-const CACHE = 'kitlapse-v0.3.2';
+const CACHE = 'kitlapse-v0.3.3';
 const FILES = [
   './',
   'index.html',

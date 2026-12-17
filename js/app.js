@@ -2,7 +2,7 @@ import { getMeta, setMeta, requestPersistence, count } from './db.js';
 import { esc, releasePhotoUrls } from './util.js';
 import * as kits from './views/kits.js';
 
-export const APP_VERSION = '0.3.2';
+export const APP_VERSION = '0.3.3';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
@@ -105,6 +105,7 @@ function setupSplash() {
     splash.classList.add('hide');
     setTimeout(() => splash.remove(), 450);
   };
+  video.addEventListener('playing', () => splash.classList.add('playing'), { once: true });
   splash.addEventListener('click', close);
   video.addEventListener('ended', close);
   video.addEventListener('error', close);
