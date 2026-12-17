@@ -2,10 +2,11 @@ import { getMeta, setMeta, requestPersistence, count } from './db.js';
 import { esc, releasePhotoUrls } from './util.js';
 import * as kits from './views/kits.js';
 
-export const APP_VERSION = '0.2.1';
+export const APP_VERSION = '0.2.2';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
+const logo = document.getElementById('brand-logo');
 
 const placeholder = (heading, text) => v => {
   v.innerHTML = `<div class="empty"><h2>${esc(heading)}</h2><p>${esc(text)}</p></div>`;
@@ -65,6 +66,10 @@ async function render() {
   const result = await route.render(view, param);
   const pageTitle = (result && result.title) || route.title;
   title.textContent = pageTitle;
+  // Home page (kit list) shows the full KITLAPSE logo in place of the title.
+  const home = tab === 'kits' && !param;
+  logo.hidden = !home;
+  title.hidden = home;
   document.title = `${pageTitle} · Kitlapse`;
   window.scrollTo(0, 0);
 }

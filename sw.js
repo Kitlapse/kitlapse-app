@@ -1,6 +1,6 @@
 // Offline support: keeps a copy of the app's files so it opens without signal
 // (useful in a model shop). Bump CACHE when any file below changes.
-const CACHE = 'kitlapse-v0.2.1';
+const CACHE = 'kitlapse-v0.2.2';
 const FILES = [
   './',
   'index.html',
@@ -13,6 +13,7 @@ const FILES = [
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/apple-touch-icon.png',
+  'icons/logo-dark.png',
 ];
 
 self.addEventListener('install', event => {
