@@ -2,7 +2,7 @@ import { getMeta, setMeta, requestPersistence, count } from './db.js';
 import { esc, releasePhotoUrls } from './util.js';
 import * as kits from './views/kits.js';
 
-export const APP_VERSION = '0.3.3';
+export const APP_VERSION = '0.3.4';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
@@ -80,7 +80,7 @@ async function render() {
   logo.hidden = !home;
   title.hidden = home;
   document.title = `${pageTitle} · Kitlapse`;
-  window.scrollTo(0, 0);
+  view.scrollTop = 0;
 }
 
 document.getElementById('settings-btn').addEventListener('click', () => {

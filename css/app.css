@@ -34,22 +34,29 @@
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; }
+/* Layout: header, scrolling content, tab bar stacked in a full-height column.
+   The page itself never scrolls (only <main> does), which avoids the iOS 26
+   home-screen bug that leaves a gap under fixed bottom bars. */
+html, body { margin: 0; height: 100%; overflow: hidden; }
+html { background: var(--surface); } /* any leftover strip at the very bottom matches the tab bar */
 body {
   font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   background: var(--bg);
   color: var(--text);
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
+  display: flex; flex-direction: column;
 }
 
 .topbar {
-  position: fixed; inset: 0 0 auto 0; z-index: 10;
+  position: relative; flex: none; z-index: 10;
   display: flex; align-items: center; justify-content: space-between;
-  padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+  /* Extra space at the top keeps the logo clear of the blurred status-bar
+     strip iOS 26 draws over home screen apps. */
+  padding: calc(max(env(safe-area-inset-top), 47px) + 26px) 16px 12px;
   background: var(--bar); color: var(--bar-text);
 }
-.topbar h1 { margin: 0; font-family: var(--heading-font); font-size: 22px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; }
+.topbar h1 { margin: 0; line-height: 49px; font-family: var(--heading-font); font-size: 22px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; }
 .topbar { border-bottom: 3px solid var(--brand-blue); }
 #brand-logo { display: block; height: 45px; width: auto; margin: 2px 0; }
 #brand-logo[hidden], .topbar h1[hidden] { display: none; }
@@ -62,13 +69,16 @@ body {
 .icon-btn:active { background: rgba(255,255,255,.12); }
 
 main {
-  padding: calc(env(safe-area-inset-top) + 76px) 16px calc(env(safe-area-inset-bottom) + 84px);
-  min-height: 100%;
+  flex: 1; min-height: 0;
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  display: flex; flex-direction: column;
+  padding: 12px 16px 16px;
   outline: none;
 }
+main > * { flex: none; }
 
 .tabbar {
-  position: fixed; inset: auto 0 0 0; z-index: 10;
+  position: relative; flex: none; z-index: 10;
   display: grid; grid-template-columns: repeat(5, 1fr);
   padding: 6px 4px calc(env(safe-area-inset-bottom) + 6px);
   background: var(--surface);
@@ -146,7 +156,8 @@ main {
 .badge.s-wishlist { background: transparent; color: var(--text); border: 1px solid var(--muted); }
 
 .fab {
-  position: fixed; right: 18px; bottom: calc(env(safe-area-inset-bottom) + 80px); z-index: 11;
+  /* Sits at the bottom of the content area and stays there while the list scrolls. */
+  position: sticky; bottom: 4px; align-self: flex-end; margin-top: auto;
   width: 56px; height: 56px; border-radius: 50%;
   display: grid; place-items: center;
   background: var(--accent); color: #fff; font-size: 32px; line-height: 1; text-decoration: none;
