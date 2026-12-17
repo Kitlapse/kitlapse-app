@@ -99,3 +99,80 @@ main {
   background: var(--accent); color: #fff; font: inherit; font-weight: 600;
 }
 .btn:active { opacity: .8; }
+
+/* ---------- Lists (step 1b) ---------- */
+.search input {
+  width: 100%; padding: 10px 14px; font: inherit; font-size: 16px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface); color: var(--text);
+}
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 12px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; padding: 6px 12px; border-radius: 999px; font: inherit; font-size: 14px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+}
+.chip span { color: var(--muted); margin-left: 2px; }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip.on span { color: rgba(255,255,255,.8); }
+
+.list { list-style: none; margin: 0; padding: 0; }
+.list .empty { margin-top: 12vh; }
+.item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; margin-bottom: 8px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  color: inherit; text-decoration: none;
+}
+.item:active { opacity: .7; }
+.thumb { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; flex: none; background: var(--line); }
+.item-main { flex: 1; min-width: 0; }
+.item-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-sub { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.badge { flex: none; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--line); color: var(--text); }
+.badge.s-building { background: #f6dfc9; color: #8a3b12; }
+.badge.s-done { background: #d5ecdc; color: #1f5c38; }
+.badge.s-wishlist { background: #dfe3f5; color: #2f3c7a; }
+
+.fab {
+  position: fixed; right: 18px; bottom: calc(env(safe-area-inset-bottom) + 80px); z-index: 11;
+  width: 56px; height: 56px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--accent); color: #fff; font-size: 32px; line-height: 1; text-decoration: none;
+  box-shadow: 0 4px 14px rgba(0,0,0,.25);
+}
+.fab:active { transform: scale(.95); }
+
+/* ---------- Forms ---------- */
+.form { display: flex; flex-direction: column; gap: 14px; }
+.form label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); font-weight: 550; }
+.form input:not([type=radio]):not([type=file]), .form textarea {
+  padding: 10px 12px; font: inherit; font-size: 16px; color: var(--text);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+}
+.form input:focus, .form textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.seg { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.seg legend { font-size: 14px; color: var(--muted); font-weight: 550; margin-bottom: 4px; padding: 0; }
+.seg label { display: block; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg span {
+  display: block; text-align: center; padding: 8px 2px; border-radius: 10px; font-size: 13px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+}
+.seg input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.photo-pick { cursor: pointer; }
+#photo-box {
+  height: 180px; border-radius: 12px; overflow: hidden;
+  display: grid; place-items: center;
+  border: 2px dashed var(--line); background: var(--surface); color: var(--muted);
+}
+#photo-box img { width: 100%; height: 100%; object-fit: cover; }
+
+.btn.wide { width: 100%; padding: 13px; }
+.btn.danger { background: transparent; color: var(--warn); border: 1px solid var(--warn); }
+.link-btn { background: none; border: 0; color: var(--accent); font: inherit; padding: 4px; align-self: flex-start; text-decoration: none; }
+.link-btn.center { align-self: center; }

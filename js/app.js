@@ -1,42 +1,44 @@
 import { getMeta, setMeta, requestPersistence, count } from './db.js';
+import { esc, releasePhotoUrls } from './util.js';
+import * as kits from './views/kits.js';
 
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.2.0';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
 
-const esc = s => String(s).replace(/[&<>"']/g, c =>
-  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const placeholder = (heading, text) => v => {
+  v.innerHTML = `<div class="empty"><h2>${esc(heading)}</h2><p>${esc(text)}</p></div>`;
+};
 
-const placeholder = (heading, text) => () =>
-  `<div class="empty"><h2>${esc(heading)}</h2><p>${esc(text)}</p></div>`;
-
+// Each route: tab it belongs to, title, and a render(view, param) function.
+// render may return { title } to override the title (e.g. "Edit kit").
 const routes = {
-  kits:   { title: 'Kits',   render: placeholder('No kits yet', 'Your stash will live here. Coming in step 1b.') },
+  kits:   { title: 'Kits', render: (v, id) => id ? kits.renderForm(v, id) : kits.renderList(v) },
   paints: { title: 'Paints', render: placeholder('No paints yet', 'Your paint rack will live here. Coming in step 1d.') },
   parts:  { title: 'Detail-up parts', render: placeholder('No parts yet', 'Photo-etch, resin and decals will live here. Coming in step 1e.') },
-  tools:  { title: 'Tools',  render: placeholder('No tools yet', 'Your tools list will live here. Coming in step 1f.') },
-  costs:  { title: 'Costs',  render: placeholder('Nothing to total yet', 'Spending by kit and by month will appear here. Coming in step 1c.') },
+  tools:  { title: 'Tools', render: placeholder('No tools yet', 'Your tools list will live here. Coming in step 1f.') },
+  costs:  { title: 'Costs', render: placeholder('Nothing to total yet', 'Spending by kit and by month will appear here. Coming in step 1c.') },
   settings: { title: 'Settings', render: renderSettings },
 };
 
-async function renderSettings() {
+async function renderSettings(v) {
   const opens = (await getMeta('openCount')) || 0;
   const firstOpened = await getMeta('firstOpened');
   const persisted = navigator.storage && navigator.storage.persisted
     ? await navigator.storage.persisted() : null;
   const standalone = window.matchMedia('(display-mode: standalone)').matches ||
     window.navigator.standalone === true;
-  const kits = await count('kits');
+  const kitCount = await count('kits');
 
-  const yesNo = (v, yes, no) => v ? `<span class="ok">${yes}</span>` : `<span class="bad">${no}</span>`;
+  const yesNo = (val, yes, no) => val ? `<span class="ok">${yes}</span>` : `<span class="bad">${no}</span>`;
 
-  return `
+  v.innerHTML = `
     <section class="card">
       <h2>Storage check</h2>
       <div class="row"><span class="label">Times opened</span><span>${opens}</span></div>
       <div class="row"><span class="label">First opened</span><span>${firstOpened ? new Date(firstOpened).toLocaleString('en-GB') : '-'}</span></div>
-      <div class="row"><span class="label">Kits stored</span><span>${kits}</span></div>
+      <div class="row"><span class="label">Kits stored</span><span>${kitCount}</span></div>
       <div class="row"><span class="label">Protected storage</span><span>${persisted === null ? 'Not supported' : yesNo(persisted, 'Yes', 'No')}</span></div>
       <p class="small">"Times opened" should go up by one each time you close and reopen the app. If it does, data is being saved on your phone.</p>
     </section>
@@ -52,20 +54,29 @@ async function renderSettings() {
 }
 
 async function render() {
-  const key = (location.hash.replace(/^#\/?/, '') || 'kits').split('/')[0];
-  const route = routes[key] || routes.kits;
-  title.textContent = route.title;
-  document.title = `${route.title} · Kitlapse`;
+  const [key, param] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  const tab = routes[key] ? key : 'kits';
+  const route = routes[tab];
+
+  releasePhotoUrls();
   document.querySelectorAll('.tabbar a').forEach(a =>
-    a.classList.toggle('active', a.dataset.tab === key));
-  view.innerHTML = await route.render();
+    a.classList.toggle('active', a.dataset.tab === tab));
+
+  const result = await route.render(view, param);
+  const pageTitle = (result && result.title) || route.title;
+  title.textContent = pageTitle;
+  document.title = `${pageTitle} · Kitlapse`;
   window.scrollTo(0, 0);
 }
 
 document.getElementById('settings-btn').addEventListener('click', () => {
   location.hash = location.hash === '#/settings' ? '#/kits' : '#/settings';
 });
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', () => render().catch(showError));
+
+function showError(err) {
+  view.innerHTML = `<div class="empty"><h2>Something went wrong</h2><p>${esc(err.message || err)}</p></div>`;
+}
 
 async function start() {
   // Count app opens, so we can confirm storage survives closing the app.
@@ -79,6 +90,4 @@ async function start() {
   }
 }
 
-start().catch(err => {
-  view.innerHTML = `<div class="empty"><h2>Something went wrong</h2><p>${esc(err.message || err)}</p></div>`;
-});
+start().catch(showError);
