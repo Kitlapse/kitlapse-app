@@ -80,16 +80,23 @@ main > * { flex: none; }
 .tabbar {
   position: relative; flex: none; z-index: 10;
   display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
-  padding: 6px 4px calc(env(safe-area-inset-bottom) + 6px);
+  padding: 6px 6px calc(env(safe-area-inset-bottom) + 6px);
+  gap: 6px;
   background: var(--surface);
   border-top: 1px solid var(--line);
 }
 .tabbar a {
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 4px 0; text-decoration: none;
-  color: var(--tab-idle); font-size: 11px; font-weight: 550;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-height: 58px; padding: 6px 0; border-radius: 14px; text-decoration: none;
+  color: var(--tab-idle); font-size: 13px; font-weight: 600;
 }
-.tabbar a svg { width: 26px; height: 26px; }
+.tabbar a svg { width: 32px; height: 32px; }
+.tabbar a.active { background: rgba(31, 90, 224, .16); }
+.tabbar a:active { background: rgba(31, 90, 224, .24); }
+/* App window stops short of the screen bottom: no home-indicator padding needed. */
+.vp-short .tabbar { padding-bottom: 6px; }
+/* Optional full-screen fix: size the app to the whole screen. */
+.vp-fix, .vp-fix body { height: var(--full-h, 100vh); }
 .tabbar a.active { color: var(--accent-text); }
 .tabbar a.active svg { color: var(--accent); }
 

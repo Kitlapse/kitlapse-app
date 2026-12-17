@@ -3,7 +3,7 @@ import { esc, releasePhotoUrls } from './util.js';
 import * as kits from './views/kits.js';
 import * as paints from './views/paints.js';
 
-export const APP_VERSION = '0.5.2';
+export const APP_VERSION = '0.5.3';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
@@ -56,9 +56,21 @@ async function renderSettings(v) {
         <input type="checkbox" id="intro-toggle" ${localStorage.getItem('introOff') === '1' ? '' : 'checked'}></label>
     </section>
     <section class="card">
+      <h2>Screen</h2>
+      <label class="switch-row"><span>Full-screen fix (try this if there's a black strip under the tab bar; turn it off again if the tab bar goes missing)</span>
+        <input type="checkbox" id="fullfix-toggle" ${localStorage.getItem('fullFix') === '1' ? 'checked' : ''}></label>
+      ${screenReadout().map(([k, v]) => `<div class="row"><span class="label">${esc(k)}</span><span>${esc(v)}</span></div>`).join('')}
+      <p class="small">If the black strip is still there, send a screenshot of this section.</p>
+    </section>
+    <section class="card">
       <h2>Backup</h2>
       <p class="small">Export and import will be added in step 1g.</p>
     </section>`;
+  v.querySelector('#fullfix-toggle').addEventListener('change', e => {
+    if (e.target.checked) localStorage.setItem('fullFix', '1'); else localStorage.removeItem('fullFix');
+    applyViewportFix();
+    setTimeout(() => render().catch(showError), 300); // refresh the readout
+  });
   v.querySelector('#intro-toggle').addEventListener('change', e => {
     if (e.target.checked) localStorage.removeItem('introOff');
     else localStorage.setItem('introOff', '1');
@@ -136,6 +148,41 @@ function setupSplash() {
   if (p && p.catch) p.catch(close);
 }
 
+// ---- Black strip under the tab bar (iOS 26/27 home-screen apps) ----
+// iOS can make a home-screen app's window shorter than the screen, leaving a
+// black strip at the bottom that the app can't paint. When that happens the
+// tab bar's home-indicator padding is wasted, so it's trimmed (class vp-short).
+// The optional "Full-screen fix" stretches the app to the full screen height.
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+function cssPx(value) {
+  const probe = document.createElement('div');
+  probe.style.cssText = `position:fixed;left:-9999px;top:0;width:1px;height:${value}`;
+  document.body.append(probe);
+  const h = probe.getBoundingClientRect().height;
+  probe.remove();
+  return Math.round(h);
+}
+function applyViewportFix() {
+  const root = document.documentElement;
+  const fix = localStorage.getItem('fullFix') === '1';
+  root.classList.toggle('vp-fix', fix);
+  root.style.setProperty('--full-h', `${Math.max(screen.width, screen.height)}px`);
+  const portraitScreen = window.innerWidth < window.innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+  const short = isStandalone() && !fix && portraitScreen - window.innerHeight > 20;
+  root.classList.toggle('vp-short', short);
+}
+function screenReadout() {
+  const vv = window.visualViewport;
+  return [
+    ['Screen (iOS)', `${screen.width} × ${screen.height}`],
+    ['App window', `${window.innerWidth} × ${window.innerHeight}`],
+    ['Visible area', vv ? `${Math.round(vv.width)} × ${Math.round(vv.height)}` : '-'],
+    ['100vh / dvh / lvh', `${cssPx('100vh')} / ${cssPx('100dvh')} / ${cssPx('100lvh')}`],
+    ['Safe area top / bottom', `${cssPx('env(safe-area-inset-top)')} / ${cssPx('env(safe-area-inset-bottom)')}`],
+    ['Strip trim active', document.documentElement.classList.contains('vp-short') ? 'Yes' : 'No'],
+  ];
+}
+
 // iPhone: when the keyboard opens, iOS shifts the whole page up to keep the
 // box you're typing in visible, and doesn't always shift it back when the
 // keyboard closes, leaving the tab bar stranded with a gap under it. When
@@ -162,6 +209,8 @@ function fixKeyboardShift() {
 }
 
 async function start() {
+  applyViewportFix();
+  window.addEventListener('resize', applyViewportFix);
   fixKeyboardShift();
   setupSplash();
   // Count app opens, so we can confirm storage survives closing the app.
