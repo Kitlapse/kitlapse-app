@@ -16,6 +16,17 @@ const TYPES = ['Road Cars', 'Race Cars', 'Rally Cars', 'Motorcycles', 'Aircraft'
 const MAKERS = ['Alpha Models', 'Aoshima', 'Beemax', 'Heller', 'Italeri', 'Tamiya'];
 const OTHER = '__other';
 
+const money = n => '£' + Number(n).toFixed(2);
+const toPrice = v => { const n = parseFloat(String(v).replace(/[£,\s]/g, '')); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : ''; };
+
+// "3 parts · 1 needed" for the kit list; '' when a kit has no parts.
+function partsLine(k) {
+  const parts = k.parts || [];
+  if (!parts.length) return '';
+  const need = parts.filter(p => !p.have).length;
+  return `${parts.length} part${parts.length === 1 ? '' : 's'}${need ? ` · ${need} needed` : ''}`;
+}
+
 // Dates are stored as 'YYYY-MM-DD' text (what the iPhone date picker gives).
 const today = () => {
   const d = new Date();
@@ -76,7 +87,7 @@ export async function renderList(view) {
     const q = listState.q.trim().toLowerCase();
     const shown = kits.filter(k =>
       (listState.status === 'all' || k.status === listState.status) &&
-      (!q || [k.name, k.manufacturer, k.type, k.scale, k.kitNumber, k.notes].some(v => (v || '').toLowerCase().includes(q))));
+      (!q || [k.name, k.manufacturer, k.type, k.scale, k.kitNumber, k.notes, k.shop, ...(k.parts || []).flatMap(p => [p.name, p.maker, p.partNo])].some(v => (v || '').toLowerCase().includes(q))));
 
     if (!kits.length) {
       listEl.innerHTML = `<li class="empty"><h2>No kits yet</h2><p>Tap + to add your first kit.</p></li>`;
@@ -94,6 +105,7 @@ export async function renderList(view) {
             <div class="item-title">${esc(k.name || 'Untitled kit')}</div>
             <div class="item-sub">${esc([k.manufacturer, k.type, k.scale, k.kitNumber && '#' + k.kitNumber].filter(Boolean).join(' · '))}</div>
             ${dateLine(k) ? `<div class="item-sub item-date">${esc(dateLine(k))}</div>` : ''}
+            ${partsLine(k) ? `<div class="item-sub">${esc(partsLine(k))}</div>` : ''}
           </div>
           <span class="badge s-${esc(k.status)}">${esc(statusLabel(k.status))}</span>
         </a>
@@ -114,7 +126,7 @@ export async function renderList(view) {
 export async function renderForm(view, id) {
   const isNew = id === 'new';
   const kit = isNew
-    ? { id: newId(), name: '', manufacturer: '', scale: '', kitNumber: '', type: '', status: 'stash', started: '', finished: '', notes: '', photo: null }
+    ? { id: newId(), name: '', manufacturer: '', scale: '', kitNumber: '', type: '', price: '', shop: '', bought: today(), parts: [], status: 'stash', started: '', finished: '', notes: '', photo: null }
     : await get('kits', id);
 
   if (!kit) {
@@ -142,6 +154,7 @@ export async function renderForm(view, id) {
           <option value="${OTHER}">Other…</option>
         </select></label>
       <label class="other-box" hidden>${otherLabel}<input name="${field}Other" placeholder="${placeholder}"></label>`;
+  const shops = [...new Set(allKits.map(k => k.shop).filter(Boolean))].sort(byName);
   let photo = kit.photo || null;
 
   view.innerHTML = `
@@ -159,6 +172,19 @@ export async function renderForm(view, id) {
         <div class="col"><label>Kit number<input name="kitNumber" value="${esc(kit.kitNumber)}" placeholder="e.g. 82163"></label></div>
         <div class="col">${pick('scale', 'Scale', scales, 'Other scale', 'e.g. 1/9')}</div>
       </div>
+      <div class="two">
+        <label><span id="price-label">${kit.status === 'wishlist' ? 'Expected price (£)' : 'Price paid (£)'}</span><input name="price" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(kit.price ?? '')}" placeholder="inc. postage"></label>
+        <label>Date bought<input type="date" name="bought" value="${esc(kit.bought || '')}"></label>
+      </div>
+      <label>Where bought<input name="shop" list="shops" value="${esc(kit.shop || '')}" placeholder="e.g. Hannants, eBay">
+        <datalist id="shops">${shops.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
+
+      <section class="parts">
+        <div class="parts-head"><span>Detail-up parts</span><span id="parts-total"></span></div>
+        <div id="parts-list"></div>
+        <button type="button" class="btn ghost wide" id="add-part">+ Add part</button>
+      </section>
+
       <label>Notes<textarea name="notes" rows="3" placeholder="Anything worth remembering">${esc(kit.notes)}</textarea></label>
       <fieldset class="seg">
         <legend>Status</legend>
@@ -189,6 +215,55 @@ export async function renderForm(view, id) {
       if (!box.hidden) el[field + 'Other'].focus();
     });
   });
+
+  // ---- Detail-up parts: an itemised list kept on the kit ----
+  const partsList = view.querySelector('#parts-list');
+  const partsTotal = view.querySelector('#parts-total');
+  let partSeq = 0;
+  const partRow = (p = {}) => {
+    const n = partSeq++;
+    const row = document.createElement('div');
+    row.className = 'part';
+    row.innerHTML = `
+      <label>Part<input data-f="name" value="${esc(p.name || '')}" placeholder="e.g. Photo-etch set"></label>
+      <div class="two">
+        <label>Maker<input data-f="maker" value="${esc(p.maker || '')}" placeholder="e.g. Eduard"></label>
+        <label>Part no.<input data-f="partNo" value="${esc(p.partNo || '')}" placeholder="optional"></label>
+      </div>
+      <div class="two">
+        <label>Price (£)<input data-f="price" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(p.price ?? '')}" placeholder="optional"></label>
+        <fieldset class="seg seg2"><legend>Have it?</legend>
+          <label><input type="radio" name="have-${n}" value="1" ${p.have ? 'checked' : ''}><span>Got it</span></label>
+          <label><input type="radio" name="have-${n}" value="0" ${p.have ? '' : 'checked'}><span>Need it</span></label>
+        </fieldset>
+      </div>
+      <button type="button" class="link-btn remove-part">Remove part</button>`;
+    row.querySelector('.remove-part').addEventListener('click', () => { row.remove(); updatePartsTotal(); });
+    row.querySelector('[data-f=price]').addEventListener('input', updatePartsTotal);
+    partsList.append(row);
+    return row;
+  };
+  const readParts = () => [...partsList.querySelectorAll('.part')].map(row => {
+    const v = f => row.querySelector(`[data-f=${f}]`).value.trim();
+    return {
+      name: v('name'), maker: v('maker'), partNo: v('partNo'),
+      price: toPrice(v('price')),
+      have: (row.querySelector('input[type=radio]:checked') || {}).value === '1',
+    };
+  }).filter(p => p.name || p.maker || p.partNo || p.price !== '');
+  function updatePartsTotal() {
+    const total = readParts().reduce((sum, p) => sum + (p.price || 0), 0);
+    partsTotal.textContent = total ? `Total ${money(total)}` : '';
+  }
+  (kit.parts || []).forEach(p => partRow(p));
+  updatePartsTotal();
+  view.querySelector('#add-part').addEventListener('click', () => partRow().querySelector('[data-f=name]').focus());
+
+  // Wishlist kits record an expected price rather than a price paid.
+  const priceLabel = view.querySelector('#price-label');
+  form.querySelectorAll('input[name=status]').forEach(r => r.addEventListener('change', () => {
+    priceLabel.textContent = r.value === 'wishlist' && r.checked ? 'Expected price (£)' : 'Price paid (£)';
+  }));
 
   // Started shows for In progress and Done; Finished for Done only.
   // Moving a kit back to Stash/Wishlist hides the dates but keeps them.
@@ -246,6 +321,10 @@ export async function renderForm(view, id) {
       type: pickValue('type'),
       scale: pickValue('scale'),
       kitNumber: f.get('kitNumber').trim(),
+      price: toPrice(el.price.value),
+      shop: el.shop.value.trim(),
+      bought: el.bought.value || '',
+      parts: readParts(),
       status: f.get('status') || 'stash',
       started: el.started.value || '',
       finished: el.finished.value || '',

@@ -3,7 +3,7 @@ import { esc, releasePhotoUrls } from './util.js';
 import * as kits from './views/kits.js';
 import * as paints from './views/paints.js';
 
-export const APP_VERSION = '0.5.0';
+export const APP_VERSION = '0.5.1';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
@@ -18,7 +18,6 @@ const placeholder = (heading, text) => v => {
 const routes = {
   kits:   { title: 'Kits', render: (v, id) => id ? kits.renderForm(v, id) : kits.renderList(v) },
   paints: { title: 'Paints', render: (v, id) => id ? paints.renderForm(v, id) : paints.renderList(v) },
-  parts:  { title: 'Detail-up parts', render: placeholder('No parts yet', 'Photo-etch, resin and decals will live here. Coming in step 1e.') },
   tools:  { title: 'Tools', render: placeholder('No tools yet', 'Your tools list will live here. Coming in step 1f.') },
   costs:  { title: 'Costs', render: placeholder('Nothing to total yet', 'Spending by kit and by month will appear here. Coming in step 1c.') },
   settings: { title: 'Settings', render: renderSettings },

@@ -79,7 +79,7 @@ main > * { flex: none; }
 
 .tabbar {
   position: relative; flex: none; z-index: 10;
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
   padding: 6px 4px calc(env(safe-area-inset-bottom) + 6px);
   background: var(--surface);
   border-top: 1px solid var(--line);
@@ -259,3 +259,13 @@ main > * { flex: none; }
   position: absolute; inset: 0; width: 100% !important; height: 100%; opacity: 0;
   padding: 0 !important; border: 0 !important; cursor: pointer;
 }
+
+/* ---------- Kit form: detail-up parts ---------- */
+.parts { display: flex; flex-direction: column; gap: 10px; }
+.parts-head { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); font-weight: 550; }
+#parts-list { display: flex; flex-direction: column; gap: 10px; }
+.part { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.part .link-btn { color: var(--warn); align-self: flex-start; padding: 0; }
+.seg.seg2 { grid-template-columns: 1fr 1fr; align-self: end; }
+.seg.seg2 span { padding: 11px 2px; }
+.btn.ghost { background: transparent; color: var(--accent-text); border: 1px dashed var(--accent); }
