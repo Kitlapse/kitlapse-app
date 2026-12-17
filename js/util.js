@@ -24,10 +24,27 @@ export function resizeImage(file, maxSide = 1200, quality = 0.82) {
   });
 }
 
+// Photos are stored as plain bytes ({ type, data }) rather than as a Blob.
+// On iPhone, re-saving a record whose Blob came out of the database can make
+// Safari delete the photo's underlying file, leaving a broken image. Plain
+// bytes are copied into the record itself, so they can't go missing.
+// Older kits still hold a Blob; it's converted the next time the kit is saved.
+export async function photoToStore(p) {
+  if (!p) return null;
+  if (p.data) return p; // already stored as bytes
+  try {
+    const data = p.arrayBuffer ? await p.arrayBuffer() : await new Response(p).arrayBuffer();
+    return data.byteLength ? { type: p.type || 'image/jpeg', data } : null;
+  } catch {
+    return null; // photo was already broken; don't save a broken one again
+  }
+}
+
 // Object URLs for photos shown on the current page; released when the page changes.
 let liveUrls = [];
-export function photoUrl(blob) {
-  if (!blob) return '';
+export function photoUrl(photo) {
+  if (!photo) return '';
+  const blob = photo.data ? new Blob([photo.data], { type: photo.type || 'image/jpeg' }) : photo;
   const u = URL.createObjectURL(blob);
   liveUrls.push(u);
   return u;

@@ -1,5 +1,5 @@
 import { getAll, get, put, remove, newId } from '../db.js';
-import { esc, resizeImage, photoUrl } from '../util.js';
+import { esc, resizeImage, photoUrl, photoToStore } from '../util.js';
 
 export const STATUSES = [
   { id: 'stash',    label: 'Stash' },
@@ -329,7 +329,7 @@ export async function renderForm(view, id) {
       started: el.started.value || '',
       finished: el.finished.value || '',
       notes: f.get('notes').trim(),
-      photo,
+      photo: await photoToStore(photo),
       created: kit.created || now,
       updated: now,
     });

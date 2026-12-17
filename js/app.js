@@ -3,7 +3,7 @@ import { esc, releasePhotoUrls } from './util.js';
 import * as kits from './views/kits.js';
 import * as paints from './views/paints.js';
 
-export const APP_VERSION = '0.5.3';
+export const APP_VERSION = '0.5.4';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
