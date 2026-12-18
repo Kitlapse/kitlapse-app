@@ -171,6 +171,12 @@ main > * { flex: none; }
 .chip.on[data-status=done] { background: var(--st-done); border-color: var(--st-done); }
 .chip.on[data-status=wishlist] { background: var(--st-wishlist); border-color: #b9b6ae; color: #1a1a1a; }
 .chip.on[data-status=wishlist] span { color: rgba(0,0,0,.6); }
+/* Status buttons on the kit form use the same colours as the list */
+.seg input[name=status][value=stash]:checked + span { background: var(--st-stash); border-color: var(--st-stash); color: #fff; }
+.seg input[name=status][value=building]:checked + span { background: var(--st-building); border-color: var(--st-building); color: #1a1a1a; }
+.seg input[name=status][value=done]:checked + span { background: var(--st-done); border-color: var(--st-done); color: #fff; }
+.seg input[name=status][value=wishlist]:checked + span { background: var(--st-wishlist); border-color: #b9b6ae; color: #1a1a1a; }
+.two.single { grid-template-columns: minmax(0, 1fr); }
 
 .fab {
   /* Sits at the bottom of the content area and stays there while the list scrolls. */

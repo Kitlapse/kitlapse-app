@@ -191,9 +191,9 @@ export async function renderForm(view, id) {
         <div class="col"><label>Kit number<input name="kitNumber" value="${esc(kit.kitNumber)}" placeholder="e.g. 82163"></label></div>
         <div class="col">${pick('scale', 'Scale', scales, 'Other scale', 'e.g. 1/9')}</div>
       </div>
-      <div class="two">
+      <div class="two${kit.status === 'wishlist' ? ' single' : ''}" id="price-row">
         <label><span id="price-label">${kit.status === 'wishlist' ? 'Expected price (£)' : 'Price paid (£)'}</span><input name="price" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(kit.price ?? '')}" placeholder="inc. postage"></label>
-        <label><span id="bought-label">${kit.gift ? 'Date received' : 'Date bought'}</span><input type="date" name="bought" value="${esc(kit.bought || '')}"></label>
+        <label id="bought-wrap" ${kit.status === 'wishlist' ? 'hidden' : ''}><span id="bought-label">${kit.gift ? 'Date received' : 'Date bought'}</span><input type="date" name="bought" value="${esc(kit.bought || '')}"></label>
       </div>
       <label class="check-row"><input type="checkbox" name="gift" ${kit.gift ? 'checked' : ''}><span>Gift (price £0)</span></label>
       <label><span id="shop-label">${kit.gift ? 'Gift from' : 'Where bought'}</span><input name="shop" list="shops" value="${esc(kit.shop || '')}" placeholder="${kit.gift ? 'e.g. John, Christmas' : 'e.g. Hannants, eBay'}">
@@ -297,8 +297,16 @@ export async function renderForm(view, id) {
   if (kit.gift) { el.price.value = '0'; el.price.disabled = true; }
 
   const priceLabel = view.querySelector('#price-label');
+  // Wishlist kits haven't been bought yet: expected price, no date bought.
+  // (Any date already entered is kept, just hidden.)
+  const priceRow = view.querySelector('#price-row');
+  const boughtWrap = view.querySelector('#bought-wrap');
   form.querySelectorAll('input[name=status]').forEach(r => r.addEventListener('change', () => {
-    priceLabel.textContent = r.value === 'wishlist' && r.checked ? 'Expected price (£)' : 'Price paid (£)';
+    if (!r.checked) return;
+    const wish = r.value === 'wishlist';
+    priceLabel.textContent = wish ? 'Expected price (£)' : 'Price paid (£)';
+    boughtWrap.hidden = wish;
+    priceRow.classList.toggle('single', wish);
   }));
 
   // Started shows for In progress and Done; Finished for Done only.
