@@ -1,4 +1,4 @@
-import { getAll, get, put, remove, newId } from '../db.js';
+import { getAll, get, put, remove, newId, countBy, removeKitLog } from '../db.js';
 import { esc, resizeImage, photoUrl, photoToStore } from '../util.js';
 
 export const STATUSES = [
@@ -175,6 +175,7 @@ export async function renderForm(view, id) {
       <label class="other-box" hidden>${otherLabel}<input name="${field}Other" placeholder="${placeholder}"></label>`;
   const shops = [...new Set(allKits.map(k => k.shop).filter(Boolean))].sort(byName);
   let photo = kit.photo || null;
+  const logCount = isNew ? 0 : await countBy('buildlog', 'kitId', kit.id);
 
   view.innerHTML = `
     <form class="form" id="kit-form" autocomplete="off">
@@ -183,6 +184,9 @@ export async function renderForm(view, id) {
         <div id="photo-box">${photo ? `<img src="${photoUrl(photo)}" alt="Box art">` : `<span>Add box photo</span>`}</div>
       </label>
       ${photo ? `<button type="button" class="link-btn" id="photo-remove">Remove photo</button>` : ''}
+      ${isNew ? '' : `<a class="log-link" href="#/log/${encodeURIComponent(kit.id)}">
+        <span><strong>Build log</strong><span class="small">${logCount ? `${logCount} entr${logCount === 1 ? 'y' : 'ies'}` : 'Progress photos and notes'}</span></span>
+        <span class="chev">›</span></a>`}
 
       <label>Name<input name="name" required value="${esc(kit.name)}" placeholder="e.g. Spitfire Mk.IXc"></label>
       ${pick('manufacturer', 'Manufacturer', makers, 'New manufacturer', "Type the maker's name")}
@@ -383,8 +387,9 @@ export async function renderForm(view, id) {
 
   const del = view.querySelector('#delete-kit');
   if (del) del.addEventListener('click', async () => {
-    if (!confirm(`Delete "${kit.name || 'this kit'}"? This can't be undone.`)) return;
+    if (!confirm(`Delete "${kit.name || 'this kit'}"${logCount ? ' and its build log' : ''}? This can't be undone.`)) return;
     await remove('kits', kit.id);
+    await removeKitLog(kit.id);
     location.hash = '#/kits';
   });
 

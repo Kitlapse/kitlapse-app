@@ -5,8 +5,9 @@ import * as kits from './views/kits.js';
 import * as paints from './views/paints.js';
 import * as costs from './views/costs.js';
 import * as tools from './views/tools.js';
+import * as buildlog from './views/buildlog.js';
 
-export const APP_VERSION = '0.9.0';
+export const APP_VERSION = '0.9.1';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
@@ -19,6 +20,8 @@ const routes = {
   paints: { title: 'Paints', render: (v, id) => id ? paints.renderForm(v, id) : paints.renderList(v) },
   tools:  { title: 'Tools', render: (v, id) => id ? tools.renderForm(v, id) : tools.renderList(v) },
   costs:  { title: 'Costs', render: (v, key) => costs.render(v, key) },
+  // Build log belongs to a kit, so the Kits tab stays highlighted.
+  log:    { tab: 'kits', title: 'Build log', render: (v, kitId, entryId) => entryId ? buildlog.renderEntry(v, kitId, entryId) : buildlog.renderLog(v, kitId) },
   settings: { title: 'Settings', render: renderSettings },
 };
 
@@ -32,6 +35,10 @@ async function renderSettings(v) {
   const kitCount = await count('kits');
   const paintCount = await count('paints');
   const toolCount = await count('tools');
+  const logCount = await count('buildlog');
+  const logPhotoCount = await count('logphotos');
+  const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate().catch(() => null) : null;
+  const mb = b => b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(0.1, b / 1e6).toFixed(1)} MB`;
 
   const yesNo = (val, yes, no) => val ? `<span class="ok">${yes}</span>` : `<span class="bad">${no}</span>`;
 
@@ -43,6 +50,8 @@ async function renderSettings(v) {
       <div class="row"><span class="label">Kits stored</span><span>${kitCount}</span></div>
       <div class="row"><span class="label">Paints stored</span><span>${paintCount}</span></div>
       <div class="row"><span class="label">Tools stored</span><span>${toolCount}</span></div>
+      <div class="row"><span class="label">Build log entries</span><span>${logCount} (${logPhotoCount} photo${logPhotoCount === 1 ? '' : 's'})</span></div>
+      ${est && est.usage != null ? `<div class="row"><span class="label">Space used</span><span>${mb(est.usage)}${est.quota ? ` of ${mb(est.quota)}` : ''}</span></div>` : ''}
       <div class="row"><span class="label">Protected storage</span><span>${persisted === null ? 'Not supported' : yesNo(persisted, 'Yes', 'No')}</span></div>
       <p class="small">"Times opened" should go up by one each time you close and reopen the app. If it does, data is being saved on your phone.</p>
     </section>
@@ -152,15 +161,15 @@ function wireBackup(v) {
 }
 
 async function render() {
-  const [key, param] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
-  const tab = routes[key] ? key : 'kits';
-  const route = routes[tab];
+  const [key, param, param2] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  const route = routes[key] || routes.kits;
+  const tab = route.tab || (routes[key] ? key : 'kits');
 
   releasePhotoUrls();
   document.querySelectorAll('.tabbar a').forEach(a =>
     a.classList.toggle('active', a.dataset.tab === tab));
 
-  const result = await route.render(view, param);
+  const result = await route.render(view, param, param2);
   const pageTitle = (result && result.title) || route.title;
   title.textContent = pageTitle;
   // The KITLAPSE logo shows top left on every page (Paul, 2026-12-18);
