@@ -262,9 +262,14 @@ main > * { flex: none; }
 }
 .swatch.none { background: repeating-linear-gradient(45deg, var(--line) 0 4px, transparent 4px 8px); }
 .swatch.big { width: 30px; height: 30px; }
-.badge.k-got { background: var(--line); color: var(--text); }
-.badge.k-low { background: transparent; color: var(--text); border: 1px solid var(--muted); }
-.badge.k-need { background: var(--brand-blue); color: #fff; }
+/* Paint stock colours match the kit statuses: Got green, Low amber, Need red. */
+.badge.k-got { background: var(--st-done); color: #fff; }
+.badge.k-low { background: var(--st-building); color: #1a1a1a; }
+.badge.k-need { background: var(--st-wishlist); color: #fff; }
+.chip.on[data-filter=got] { background: var(--st-done); border-color: var(--st-done); }
+.chip.on[data-filter=low] { background: var(--st-building); border-color: var(--st-building); color: #1a1a1a; }
+.chip.on[data-filter=low] span { color: rgba(0,0,0,.65); }
+.chip.on[data-filter=shop] { background: var(--st-wishlist); border-color: var(--st-wishlist); }
 .badge.t-got { background: var(--line); color: var(--text); }
 .badge.t-wishlist { background: transparent; color: var(--text); border: 1px solid var(--muted); }
 .seg.seg-3 { grid-template-columns: repeat(3, 1fr); }

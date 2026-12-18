@@ -5,7 +5,7 @@ import * as paints from './views/paints.js';
 import * as costs from './views/costs.js';
 import * as tools from './views/tools.js';
 
-export const APP_VERSION = '0.7.7';
+export const APP_VERSION = '0.7.8';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
