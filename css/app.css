@@ -173,7 +173,7 @@ main > * { flex: none; }
 /* ---------- Forms ---------- */
 .form { display: flex; flex-direction: column; gap: 14px; }
 .form label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); font-weight: 550; }
-.form input:not([type=radio]):not([type=file]), .form textarea, .form select {
+.form input:not([type=radio]):not([type=file]):not([type=checkbox]), .form textarea, .form select {
   padding: 10px 12px; font: inherit; font-size: 16px; color: var(--text);
   background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
 }
@@ -185,7 +185,7 @@ main > * { flex: none; }
 .form input:focus, .form textarea:focus, .form select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .two > *, .form label { min-width: 0; }
-.form input:not([type=radio]):not([type=file]), .form textarea, .form select { width: 100%; min-width: 0; max-width: 100%; }
+.form input:not([type=radio]):not([type=file]):not([type=checkbox]), .form textarea, .form select { width: 100%; min-width: 0; max-width: 100%; }
 .col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .form { overflow-x: hidden; }
 
