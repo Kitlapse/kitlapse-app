@@ -1,11 +1,12 @@
 import { getMeta, setMeta, requestPersistence, count } from './db.js';
 import { esc, releasePhotoUrls } from './util.js';
+import { createBackup, readBackupFile, restoreBackup, saveFile, formatSize } from './backup.js';
 import * as kits from './views/kits.js';
 import * as paints from './views/paints.js';
 import * as costs from './views/costs.js';
 import * as tools from './views/tools.js';
 
-export const APP_VERSION = '0.7.11';
+export const APP_VERSION = '0.9.0';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
@@ -55,13 +56,98 @@ async function renderSettings(v) {
       <label class="switch-row"><span>Play KITLAPSE intro when the app opens</span>
         <input type="checkbox" id="intro-toggle" ${localStorage.getItem('introOff') === '1' ? '' : 'checked'}></label>
     </section>
-    <section class="card">
+    <section class="card" id="backup-card">
       <h2>Backup</h2>
-      <p class="small">Export and import will be added in step 1g.</p>
+      <div class="row"><span class="label">Last backup</span><span id="backup-last">${lastBackupText()}</span></div>
+      <p class="small">Saves everything, photos included, as one file. On iPhone choose <b>Save to Files</b> and pick iCloud Drive, so it's safe if the phone or app is lost.</p>
+      <button class="btn wide" id="backup-make">Create backup</button>
+      <div id="backup-ready" hidden>
+        <p class="small" id="backup-info"></p>
+        <button class="btn wide" id="backup-save">Save backup file</button>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Restore</h2>
+      <p class="small">Replaces everything in the app with a backup file. Anything added since that backup will be lost.</p>
+      <label class="btn wide danger">Restore from backup…
+        <input type="file" id="restore-file" accept=".json,application/json" hidden></label>
+      <p class="small" id="restore-info"></p>
     </section>`;
   v.querySelector('#intro-toggle').addEventListener('change', e => {
     if (e.target.checked) localStorage.removeItem('introOff');
     else localStorage.setItem('introOff', '1');
+  });
+  wireBackup(v);
+}
+
+const STORE_LABELS = { kits: ['kit', 'kits'], paints: ['paint', 'paints'], tools: ['tool', 'tools'], buildlog: ['build log entry', 'build log entries'], logphotos: ['build log photo', 'build log photos'] };
+const HIDDEN_STORES = ['meta', 'parts'];
+
+function countsText(counts) {
+  return Object.entries(counts)
+    .filter(([n]) => !HIDDEN_STORES.includes(n))
+    .map(([n, c]) => `${c} ${(STORE_LABELS[n] || [n, n])[c === 1 ? 0 : 1]}`).join(', ');
+}
+
+function lastBackupText() {
+  const t = localStorage.getItem('lastBackup');
+  if (!t) return '<span class="bad">Never</span>';
+  return new Date(t).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function wireBackup(v) {
+  let backup = null;
+  const makeBtn = v.querySelector('#backup-make');
+  const ready = v.querySelector('#backup-ready');
+  const info = v.querySelector('#backup-info');
+
+  // Step 1 builds the file; step 2 is a separate tap so iPhone allows the share sheet.
+  makeBtn.addEventListener('click', async () => {
+    makeBtn.disabled = true;
+    makeBtn.textContent = 'Preparing…';
+    try {
+      backup = await createBackup(APP_VERSION);
+      info.innerHTML = `Ready: ${esc(countsText(backup.counts))}, ${backup.photos} photo${backup.photos === 1 ? '' : 's'} (${formatSize(backup.bytes)}).`;
+      ready.hidden = false;
+      makeBtn.hidden = true;
+    } catch (e) {
+      alert('Backup failed: ' + (e.message || e));
+      makeBtn.disabled = false;
+      makeBtn.textContent = 'Create backup';
+    }
+  });
+
+  v.querySelector('#backup-save').addEventListener('click', async () => {
+    if (!backup) return;
+    const how = await saveFile(backup.text, backup.fileName);
+    if (how === 'cancelled') return;
+    localStorage.setItem('lastBackup', new Date().toISOString());
+    v.querySelector('#backup-last').innerHTML = lastBackupText();
+    info.innerHTML = how === 'shared'
+      ? `Saved as ${esc(backup.fileName)}. Check it's in iCloud Drive in the Files app.`
+      : `Downloaded as ${esc(backup.fileName)}.`;
+  });
+
+  const fileInput = v.querySelector('#restore-file');
+  const rInfo = v.querySelector('#restore-info');
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files[0];
+    fileInput.value = '';
+    if (!file) return;
+    try {
+      const { data, counts } = await readBackupFile(file);
+      const when = data.created ? new Date(data.created).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : 'unknown date';
+      const ok = confirm(`Restore backup from ${when}?\n\nIt holds ${countsText(counts)}.\n\nEverything currently in the app will be replaced.`);
+      if (!ok) return;
+      rInfo.textContent = 'Restoring…';
+      const { skipped } = await restoreBackup(data);
+      alert('Restore complete.' + (skipped.length ? `\n\nSkipped (needs a newer app): ${skipped.join(', ')}` : ''));
+      location.hash = '#/kits';
+      location.reload();
+    } catch (e) {
+      rInfo.textContent = '';
+      alert(e.message || String(e));
+    }
   });
 }
 
