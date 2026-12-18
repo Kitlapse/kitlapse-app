@@ -19,31 +19,43 @@ const byName = (a, b) => (a || '').localeCompare(b || '', 'en-GB', { sensitivity
 const byCode = (a, b) => (a.code || '').localeCompare(b.code || '', 'en-GB', { numeric: true, sensitivity: 'base' }) || byName(a.name, b.name);
 export const money = n => '£' + Number(n).toFixed(2);
 
-const FILTERS = [
-  { id: 'all',  label: 'All',           test: () => true },
-  { id: 'got',  label: 'Got',           test: p => p.stock === 'got' },
-  { id: 'low',  label: 'Low',           test: p => p.stock === 'low' },
-  { id: 'shop', label: 'Shopping list', test: p => p.stock === 'need' || p.stock === 'low' },
-];
-
-// Remember the search and filter while moving between pages.
-const listState = { q: '', filter: 'all' };
+// Filter buttons work like the Kits ones, and the choice is kept after the app is closed:
+//   only   - show just this stock status (first tap on a button)
+//   hidden - statuses to leave out (second tap); third tap clears it again.
+//            While any are hidden, tapping another status hides that one too.
+// "Shopping list" is a shortcut that shows Low and Need together; tap it again to go back to All.
+const SHOP = 'shop';
+const isStock = id => STOCK.some(st => st.id === id);
+const listState = { q: '', only: null, hidden: [] };
+try {
+  const saved = JSON.parse(localStorage.getItem('paintFilter') || '{}');
+  if (isStock(saved.only) || saved.only === SHOP) listState.only = saved.only;
+  if (Array.isArray(saved.hidden)) listState.hidden = saved.hidden.filter(isStock);
+} catch { /* ignore a bad saved filter */ }
+const saveFilter = () => localStorage.setItem('paintFilter', JSON.stringify({ only: listState.only, hidden: listState.hidden }));
+const chipClass = id => id === 'all'
+  ? (!listState.only && !listState.hidden.length ? 'on' : '')
+  : listState.only === id ? 'on' : listState.hidden.includes(id) ? 'off' : '';
+const passes = p => listState.only === SHOP ? (p.stock === 'low' || p.stock === 'need')
+  : listState.only ? p.stock === listState.only
+  : !listState.hidden.includes(p.stock);
 
 // ---------- List ----------
 
 export async function renderList(view) {
   const paints = await getAll('paints');
 
-  const counts = {};
-  for (const f of FILTERS) counts[f.id] = paints.filter(f.test).length;
+  const counts = { all: paints.length, [SHOP]: paints.filter(p => p.stock === 'low' || p.stock === 'need').length };
+  for (const st of STOCK) counts[st.id] = paints.filter(p => p.stock === st.id).length;
+  const chips = [{ id: 'all', label: 'All' }, ...STOCK, { id: SHOP, label: 'Shopping list' }];
 
   view.innerHTML = `
     <div class="search">
       <input type="search" id="paint-search" placeholder="Search code, name, brand" value="${esc(listState.q)}" autocomplete="off">
     </div>
     <div class="chips" role="tablist">
-      ${FILTERS.map(f => `
-        <button class="chip ${listState.filter === f.id ? 'on' : ''}" data-filter="${f.id}">
+      ${chips.map(f => `
+        <button class="chip ${chipClass(f.id)}" data-filter="${f.id}">
           ${esc(f.label)} <span>${counts[f.id]}</span>
         </button>`).join('')}
     </div>
@@ -54,8 +66,7 @@ export async function renderList(view) {
 
   const draw = () => {
     const q = listState.q.trim().toLowerCase();
-    const filter = FILTERS.find(f => f.id === listState.filter) || FILTERS[0];
-    const shown = paints.filter(p => filter.test(p) &&
+    const shown = paints.filter(p => passes(p) &&
       (!q || [p.brand, p.code, p.name, p.type, p.finish, p.notes].some(v => (v || '').toLowerCase().includes(q))));
 
     if (!paints.length) {
@@ -63,7 +74,7 @@ export async function renderList(view) {
       return;
     }
     if (!shown.length) {
-      listEl.innerHTML = `<div class="empty"><p>${listState.filter === 'shop' && !q ? 'Nothing to buy. Paints marked Low or Need show here.' : 'No paints match.'}</p></div>`;
+      listEl.innerHTML = `<div class="empty"><p>${listState.only === SHOP && !q ? 'Nothing to buy. Paints marked Low or Need show here.' : 'No paints match.'}</p></div>`;
       return;
     }
 
@@ -95,8 +106,15 @@ export async function renderList(view) {
 
   view.querySelector('#paint-search').addEventListener('input', e => { listState.q = e.target.value; draw(); });
   view.querySelectorAll('.chip').forEach(btn => btn.addEventListener('click', () => {
-    listState.filter = btn.dataset.filter;
-    view.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b === btn));
+    const id = btn.dataset.filter;
+    if (id === 'all') { listState.only = null; listState.hidden = []; }
+    else if (id === SHOP) { listState.hidden = []; listState.only = listState.only === SHOP ? null : SHOP; }
+    else if (listState.only === id) { listState.only = null; listState.hidden = [id]; }   // 2nd tap: hide
+    else if (listState.hidden.includes(id)) { listState.hidden = listState.hidden.filter(h => h !== id); } // 3rd tap: back to normal
+    else if (listState.hidden.length) { listState.hidden = [...listState.hidden, id]; }    // already hiding some: hide this too
+    else { listState.only = id; }                                                          // 1st tap: show only
+    saveFilter();
+    view.querySelectorAll('.chip').forEach(b => { b.className = `chip ${chipClass(b.dataset.filter)}`; });
     draw();
   }));
 }

@@ -278,6 +278,8 @@ main > * { flex: none; }
 .chip.on[data-filter=low] span { color: rgba(0,0,0,.65); }
 .chip.on[data-filter=shop] { background: var(--st-wishlist); border-color: #b9b6ae; color: #1a1a1a; }
 .chip.on[data-filter=shop] span { color: rgba(0,0,0,.6); }
+.chip.on[data-filter=need] { background: var(--st-wishlist); border-color: #b9b6ae; color: #1a1a1a; }
+.chip.on[data-filter=need] span { color: rgba(0,0,0,.6); }
 .badge.t-got { background: var(--line); color: var(--text); }
 .badge.t-wishlist { background: transparent; color: var(--text); border: 1px solid var(--muted); }
 .seg.seg-3 { grid-template-columns: repeat(3, 1fr); }
