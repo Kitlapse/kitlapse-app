@@ -9,10 +9,12 @@ import { STATUSES } from './kits.js';
 //   - the price of every kit that isn't on the Wishlist
 //   - detail-up parts marked "Got it" (on any kit)
 //   - paints marked Got or Low (you own them)
+//   - tools marked Got
 // What counts as "still to buy":
 //   - Wishlist kits at their expected price
 //   - detail-up parts marked "Need it"
 //   - paints marked Need
+//   - Wishlist tools at their expected price
 
 const money = n => '£' + (Math.round(n * 100) / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const num = v => (v === '' || v == null || isNaN(Number(v))) ? 0 : Number(v);
@@ -26,6 +28,7 @@ const partsGot = k => (k.parts || []).filter(p => p.have).reduce((s, p) => s + n
 const partsNeed = k => (k.parts || []).filter(p => !p.have).reduce((s, p) => s + num(p.price), 0);
 const kitSpent = k => kitPrice(k) + partsGot(k);
 const paintOwned = p => p.stock !== 'need';
+const toolOwned = t => t.status !== 'wishlist';
 
 const monthKey = k => /^\d{4}-\d{2}/.test(k.bought || '') ? k.bought.slice(0, 7) : 'none';
 const monthLabel = key => key === 'none' ? 'No date bought'
@@ -58,10 +61,11 @@ const row = (label, sub, amount, href) => {
 const drill = key => `#/costs/${encodeURIComponent(key)}`;
 
 export async function render(view, param) {
-  const [kits, paints] = await Promise.all([getAll('kits'), getAll('paints')]);
+  const [kits, paints, tools] = await Promise.all([getAll('kits'), getAll('paints'), getAll('tools')]);
+  if (param === 'tools' || param === 'wishtools') return renderTools(view, tools, param === 'tools');
   if (param) return renderDrill(view, param, kits);
 
-  if (!kits.length && !paints.length) {
+  if (!kits.length && !paints.length && !tools.length) {
     view.innerHTML = `<div class="empty"><h2>Nothing to total yet</h2><p>Add kits with a price and your spending will be added up here.</p></div>`;
     return;
   }
@@ -74,16 +78,21 @@ export async function render(view, param) {
   const kitsTotal = owned.reduce((s, k) => s + num(k.price), 0);
   const partsTotal = kits.reduce((s, k) => s + partsGot(k), 0);
   const paintsTotal = ownedPaints.reduce((s, p) => s + num(p.price), 0);
-  const spent = kitsTotal + partsTotal + paintsTotal;
+  const ownedTools = tools.filter(toolOwned);
+  const wishTools = tools.filter(t => !toolOwned(t));
+  const toolsTotal = ownedTools.reduce((s, t) => s + num(t.price), 0);
+  const spent = kitsTotal + partsTotal + paintsTotal + toolsTotal;
 
   const wishTotal = wish.reduce((s, k) => s + num(k.price), 0);
   const partsNeedTotal = kits.reduce((s, k) => s + partsNeed(k), 0);
   const partsNeedCount = kits.reduce((s, k) => s + (k.parts || []).filter(p => !p.have).length, 0);
   const paintsNeedTotal = needPaints.reduce((s, p) => s + num(p.price), 0);
-  const toBuy = wishTotal + partsNeedTotal + paintsNeedTotal;
+  const toolsWishTotal = wishTools.reduce((s, t) => s + num(t.price), 0);
+  const toBuy = wishTotal + partsNeedTotal + paintsNeedTotal + toolsWishTotal;
 
   const noPrice = owned.filter(k => !hasPrice(k.price));
   const unpricedPaints = ownedPaints.filter(p => !hasPrice(p.price)).length;
+  const unpricedTools = ownedTools.filter(t => !hasPrice(t.price)).length;
 
   // By status: kit + its bought parts. Wishlist only appears if parts were bought for one.
   const statusRows = STATUSES.map(s => {
@@ -105,18 +114,21 @@ export async function render(view, param) {
       ${row('Kits', plural(owned.length, 'kit'), money(kitsTotal), drill('owned'))}
       ${row('Detail-up parts', 'marked Got it', money(partsTotal), drill('parts'))}
       ${row('Paints', `${plural(ownedPaints.length, 'paint')} marked Got or Low`, money(paintsTotal), '#/paints')}
+      ${row('Tools', `${plural(ownedTools.length, 'tool')} marked Got`, money(toolsTotal), drill('tools'))}
     </section>
 
-    ${noPrice.length || unpricedPaints ? `
+    ${noPrice.length || unpricedPaints || unpricedTools ? `
     <section class="card cost-note">
       ${noPrice.length ? row(`${plural(noPrice.length, 'kit')} with no price`, 'Not in the totals until a price is added', '', drill('noprice')) : ''}
       ${unpricedPaints ? row(`${plural(unpricedPaints, 'paint')} with no price`, 'Not in the totals until a price is added', '', '#/paints') : ''}
+      ${unpricedTools ? row(`${plural(unpricedTools, 'tool')} with no price`, 'Not in the totals until a price is added', '', drill('tools')) : ''}
     </section>` : ''}
 
     <section class="card">
       <h2>By status</h2>
       ${statusRows.map(s => row(s.label, plural(s.count, 'kit') + ' with parts', money(s.total), drill('status:' + s.id))).join('')}
       ${row('Paints', '', money(paintsTotal), '#/paints')}
+      ${row('Tools', '', money(toolsTotal), drill('tools'))}
     </section>
 
     <section class="card">
@@ -124,6 +136,7 @@ export async function render(view, param) {
       ${months.map(m => row(monthLabel(m.key), plural(m.count, 'kit'), money(m.total), drill('month:' + m.key))).join('') || `<p class="small">No kits bought yet.</p>`}
       ${partsTotal ? row('Detail-up parts', 'no date recorded', money(partsTotal), drill('parts')) : ''}
       ${paintsTotal ? row('Paints', 'no date recorded', money(paintsTotal), '#/paints') : ''}
+      ${toolsTotal ? row('Tools', '', money(toolsTotal), drill('tools')) : ''}
     </section>
 
     <section class="card">
@@ -137,6 +150,7 @@ export async function render(view, param) {
       ${row('Wishlist kits', plural(wish.length, 'kit') + ' at expected price', money(wishTotal), drill('status:wishlist'))}
       ${row('Detail-up parts', plural(partsNeedCount, 'part') + ' marked Need it', money(partsNeedTotal), drill('needparts'))}
       ${row('Paints', plural(needPaints.length, 'paint') + ' marked Need', money(paintsNeedTotal), '#/paints')}
+      ${row('Tools', plural(wishTools.length, 'tool') + ' on the wishlist', money(toolsWishTotal), drill('wishtools'))}
       <p class="small">Not included in Total spent.</p>
     </section>`;
 }
@@ -216,4 +230,24 @@ function renderParts(view, kits, got) {
         ${parts.map(p => row(p.name || 'Unnamed part', [p.maker, p.partNo].filter(Boolean).join(' · '), hasPrice(p.price) ? money(num(p.price)) : 'no price')).join('')}
       </a>`).join('') || `<div class="empty"><p>No parts here.</p></div>`}`;
   return { title: got ? 'Parts bought' : 'Parts needed' };
+}
+
+// Tools you own, or wishlist tools at their expected price.
+function renderTools(view, tools, got) {
+  const list = tools.filter(t => toolOwned(t) === got).sort(byName);
+  const total = list.reduce((s, t) => s + num(t.price), 0);
+  view.innerHTML = `
+    <a class="link-btn back" href="#/costs">‹ Costs</a>
+    <div class="cost-drill-head"><span>${plural(list.length, 'tool')}</span><strong>${money(total)}</strong></div>
+    <ul class="list">
+      ${list.map(t => `
+        <li><a class="item" href="#/tools/${encodeURIComponent(t.id)}">
+          <div class="item-main">
+            <div class="item-title">${esc(t.name || 'Untitled tool')}</div>
+            <div class="item-sub">${esc([t.category, t.brand, t.shop].filter(Boolean).join(' · '))}</div>
+          </div>
+          <span class="cost-amt">${hasPrice(t.price) ? money(num(t.price)) : 'no price'}</span>
+        </a></li>`).join('') || `<li class="empty"><p>No tools here.</p></li>`}
+    </ul>`;
+  return { title: got ? 'Tools' : 'Wishlist tools' };
 }

@@ -256,7 +256,10 @@ main > * { flex: none; }
 .badge.k-got { background: var(--line); color: var(--text); }
 .badge.k-low { background: transparent; color: var(--text); border: 1px solid var(--muted); }
 .badge.k-need { background: var(--brand-blue); color: #fff; }
+.badge.t-got { background: var(--line); color: var(--text); }
+.badge.t-wishlist { background: transparent; color: var(--text); border: 1px solid var(--muted); }
 .seg.seg-3 { grid-template-columns: repeat(3, 1fr); }
+.seg.seg-2 { grid-template-columns: 1fr 1fr; }
 .colour-pick {
   position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px;
   padding: 6px 12px; border: 1px solid var(--line); border-radius: 10px;

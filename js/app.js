@@ -3,23 +3,20 @@ import { esc, releasePhotoUrls } from './util.js';
 import * as kits from './views/kits.js';
 import * as paints from './views/paints.js';
 import * as costs from './views/costs.js';
+import * as tools from './views/tools.js';
 
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.7.0';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
 const logo = document.getElementById('brand-logo');
-
-const placeholder = (heading, text) => v => {
-  v.innerHTML = `<div class="empty"><h2>${esc(heading)}</h2><p>${esc(text)}</p></div>`;
-};
 
 // Each route: tab it belongs to, title, and a render(view, param) function.
 // render may return { title } to override the title (e.g. "Edit kit").
 const routes = {
   kits:   { title: 'Kits', render: (v, id) => id ? kits.renderForm(v, id) : kits.renderList(v) },
   paints: { title: 'Paints', render: (v, id) => id ? paints.renderForm(v, id) : paints.renderList(v) },
-  tools:  { title: 'Tools', render: placeholder('No tools yet', 'Your tools list will live here. Coming in step 1f.') },
+  tools:  { title: 'Tools', render: (v, id) => id ? tools.renderForm(v, id) : tools.renderList(v) },
   costs:  { title: 'Costs', render: (v, key) => costs.render(v, key) },
   settings: { title: 'Settings', render: renderSettings },
 };
@@ -33,6 +30,7 @@ async function renderSettings(v) {
     window.navigator.standalone === true;
   const kitCount = await count('kits');
   const paintCount = await count('paints');
+  const toolCount = await count('tools');
 
   const yesNo = (val, yes, no) => val ? `<span class="ok">${yes}</span>` : `<span class="bad">${no}</span>`;
 
@@ -43,6 +41,7 @@ async function renderSettings(v) {
       <div class="row"><span class="label">First opened</span><span>${firstOpened ? new Date(firstOpened).toLocaleString('en-GB') : '-'}</span></div>
       <div class="row"><span class="label">Kits stored</span><span>${kitCount}</span></div>
       <div class="row"><span class="label">Paints stored</span><span>${paintCount}</span></div>
+      <div class="row"><span class="label">Tools stored</span><span>${toolCount}</span></div>
       <div class="row"><span class="label">Protected storage</span><span>${persisted === null ? 'Not supported' : yesNo(persisted, 'Yes', 'No')}</span></div>
       <p class="small">"Times opened" should go up by one each time you close and reopen the app. If it does, data is being saved on your phone.</p>
     </section>
