@@ -174,7 +174,7 @@ export async function renderForm(view, id) {
       </div>
       <div class="two">
         <label><span id="price-label">${kit.status === 'wishlist' ? 'Expected price (£)' : 'Price paid (£)'}</span><input name="price" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(kit.price ?? '')}" placeholder="inc. postage"></label>
-        <label>Date bought<input type="date" name="bought" value="${esc(kit.bought || '')}"></label>
+        <label><span id="bought-label">${kit.gift ? 'Date received' : 'Date bought'}</span><input type="date" name="bought" value="${esc(kit.bought || '')}"></label>
       </div>
       <label class="check-row"><input type="checkbox" name="gift" ${kit.gift ? 'checked' : ''}><span>Gift (price £0)</span></label>
       <label><span id="shop-label">${kit.gift ? 'Gift from' : 'Where bought'}</span><input name="shop" list="shops" value="${esc(kit.shop || '')}" placeholder="${kit.gift ? 'e.g. John, Christmas' : 'e.g. Hannants, eBay'}">
@@ -271,6 +271,7 @@ export async function renderForm(view, id) {
     el.price.value = gift ? '0' : (el.price.disabled ? priceBeforeGift : el.price.value);
     el.price.disabled = gift;
     shopLabel.textContent = gift ? 'Gift from' : 'Where bought';
+    view.querySelector('#bought-label').textContent = gift ? 'Date received' : 'Date bought';
     el.shop.placeholder = gift ? 'e.g. John, Christmas' : 'e.g. Hannants, eBay';
   };
   el.gift.addEventListener('change', updateGift);
