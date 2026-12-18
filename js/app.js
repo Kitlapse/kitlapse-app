@@ -2,8 +2,9 @@ import { getMeta, setMeta, requestPersistence, count } from './db.js';
 import { esc, releasePhotoUrls } from './util.js';
 import * as kits from './views/kits.js';
 import * as paints from './views/paints.js';
+import * as costs from './views/costs.js';
 
-export const APP_VERSION = '0.5.4';
+export const APP_VERSION = '0.6.0';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
@@ -19,7 +20,7 @@ const routes = {
   kits:   { title: 'Kits', render: (v, id) => id ? kits.renderForm(v, id) : kits.renderList(v) },
   paints: { title: 'Paints', render: (v, id) => id ? paints.renderForm(v, id) : paints.renderList(v) },
   tools:  { title: 'Tools', render: placeholder('No tools yet', 'Your tools list will live here. Coming in step 1f.') },
-  costs:  { title: 'Costs', render: placeholder('Nothing to total yet', 'Spending by kit and by month will appear here. Coming in step 1c.') },
+  costs:  { title: 'Costs', render: (v, key) => costs.render(v, key) },
   settings: { title: 'Settings', render: renderSettings },
 };
 
