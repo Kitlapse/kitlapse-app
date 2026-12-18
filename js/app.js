@@ -5,7 +5,7 @@ import * as paints from './views/paints.js';
 import * as costs from './views/costs.js';
 import * as tools from './views/tools.js';
 
-export const APP_VERSION = '0.7.4';
+export const APP_VERSION = '0.7.5';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
@@ -77,10 +77,10 @@ async function render() {
   const result = await route.render(view, param);
   const pageTitle = (result && result.title) || route.title;
   title.textContent = pageTitle;
-  // Home page (kit list) shows the full KITLAPSE logo in place of the title.
-  const home = tab === 'kits' && !param;
-  logo.hidden = !home;
-  title.hidden = home;
+  // The KITLAPSE logo shows top left on every page (Paul, 2026-12-18);
+  // the page name stays in the browser tab title only.
+  logo.hidden = false;
+  title.hidden = true;
   document.title = `${pageTitle} · Kitlapse`;
   view.scrollTop = 0;
 }
