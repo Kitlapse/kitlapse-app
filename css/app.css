@@ -160,16 +160,17 @@ main > * { flex: none; }
 .badge { flex: none; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--line); color: var(--text); }
 /* Kit status colours (Paul, 2026-12-18). Wishlist red is deliberately not
    the brand's Record Red, which is kept for the logo's record dot. */
-:root { --st-stash: var(--brand-blue); --st-building: #F2A900; --st-done: #2E9E5B; --st-wishlist: #D33A3A; }
+:root { --st-stash: var(--brand-blue); --st-building: #F2A900; --st-done: #2E9E5B; --st-wishlist: #FFFFFF; }
 .badge.s-stash { background: var(--st-stash); color: #fff; }
 .badge.s-building { background: var(--st-building); color: #1a1a1a; }
 .badge.s-done { background: var(--st-done); color: #fff; }
-.badge.s-wishlist { background: var(--st-wishlist); color: #fff; }
+.badge.s-wishlist { background: var(--st-wishlist); color: #1a1a1a; border: 1px solid #b9b6ae; }
 .chip.on[data-status=stash] { background: var(--st-stash); border-color: var(--st-stash); }
 .chip.on[data-status=building] { background: var(--st-building); border-color: var(--st-building); color: #1a1a1a; }
 .chip.on[data-status=building] span { color: rgba(0,0,0,.65); }
 .chip.on[data-status=done] { background: var(--st-done); border-color: var(--st-done); }
-.chip.on[data-status=wishlist] { background: var(--st-wishlist); border-color: var(--st-wishlist); }
+.chip.on[data-status=wishlist] { background: var(--st-wishlist); border-color: #b9b6ae; color: #1a1a1a; }
+.chip.on[data-status=wishlist] span { color: rgba(0,0,0,.6); }
 
 .fab {
   /* Sits at the bottom of the content area and stays there while the list scrolls. */
@@ -262,14 +263,15 @@ main > * { flex: none; }
 }
 .swatch.none { background: repeating-linear-gradient(45deg, var(--line) 0 4px, transparent 4px 8px); }
 .swatch.big { width: 30px; height: 30px; }
-/* Paint stock colours match the kit statuses: Got green, Low amber, Need red. */
+/* Paint stock colours match the kit statuses: Got green, Low amber, Need white. */
 .badge.k-got { background: var(--st-done); color: #fff; }
 .badge.k-low { background: var(--st-building); color: #1a1a1a; }
-.badge.k-need { background: var(--st-wishlist); color: #fff; }
+.badge.k-need { background: var(--st-wishlist); color: #1a1a1a; border: 1px solid #b9b6ae; }
 .chip.on[data-filter=got] { background: var(--st-done); border-color: var(--st-done); }
 .chip.on[data-filter=low] { background: var(--st-building); border-color: var(--st-building); color: #1a1a1a; }
 .chip.on[data-filter=low] span { color: rgba(0,0,0,.65); }
-.chip.on[data-filter=shop] { background: var(--st-wishlist); border-color: var(--st-wishlist); }
+.chip.on[data-filter=shop] { background: var(--st-wishlist); border-color: #b9b6ae; color: #1a1a1a; }
+.chip.on[data-filter=shop] span { color: rgba(0,0,0,.6); }
 .badge.t-got { background: var(--line); color: var(--text); }
 .badge.t-wishlist { background: transparent; color: var(--text); border: 1px solid var(--muted); }
 .seg.seg-3 { grid-template-columns: repeat(3, 1fr); }
