@@ -379,3 +379,6 @@ a.cost-parts { display: block; color: inherit; text-decoration: none; }
   position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 14px);
   text-align: center; color: #F3F1EC; font-size: 14px; opacity: .8;
 }
+
+/* Kit list: spanner shown when a kit has build log entries */
+.log-icon { width: 15px; height: 15px; margin-left: 6px; vertical-align: -2px; color: var(--st-building); }

@@ -56,6 +56,8 @@ function dateLine(k) {
   return '';
 }
 
+const SPANNER = `<svg class="log-icon" viewBox="0 0 24 24" role="img" aria-label="Has build log"><path d="M14.7 6.3a4 4 0 0 0-5 5L3 18l3 3 6.7-6.7a4 4 0 0 0 5-5l-2.6 2.6-2.4-.6-.6-2.4 2.6-2.6Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
+
 // Remember the search while moving between pages. The status filter is also
 // kept after the app is closed:
 //   only   - show just this status (first tap on a button)
@@ -76,6 +78,8 @@ const chipClass = id => id === 'all'
 
 export async function renderList(view) {
   const kits = await getAll('kits');
+  // Kits with at least one build log entry get a small spanner by their name.
+  const logged = new Set((await getAll('buildlog')).map(e => e.kitId));
   kits.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'en-GB', { sensitivity: 'base' }));
 
   const counts = { all: kits.length };
@@ -115,7 +119,7 @@ export async function renderList(view) {
         <a class="item" href="#/kits/${encodeURIComponent(k.id)}">
           ${k.photo ? `<img class="thumb" src="${photoUrl(k.photo)}" alt="">` : `<div class="thumb none"></div>`}
           <div class="item-main">
-            <div class="item-title">${esc(k.name || 'Untitled kit')}${k.gift ? '<span class="tag-gift">Gift</span>' : ''}</div>
+            <div class="item-title">${esc(k.name || 'Untitled kit')}${logged.has(k.id) ? SPANNER : ''}${k.gift ? '<span class="tag-gift">Gift</span>' : ''}</div>
             <div class="item-sub">${esc([k.manufacturer, k.type, k.scale, k.kitNumber && '#' + k.kitNumber].filter(Boolean).join(' · '))}</div>
             ${dateLine(k) ? `<div class="item-sub item-date">${esc(dateLine(k))}</div>` : ''}
             ${partsLine(k) ? `<div class="item-sub">${esc(partsLine(k))}</div>` : ''}
