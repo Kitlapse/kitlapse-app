@@ -140,6 +140,8 @@ main > * { flex: none; }
 .chip span { color: var(--muted); margin-left: 2px; }
 .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .chip.on span { color: rgba(255,255,255,.8); }
+/* Hidden group: crossed out and faded */
+.chip.off { text-decoration: line-through; text-decoration-thickness: 2px; opacity: .55; border-style: dashed; }
 
 .list { list-style: none; margin: 0; padding: 0; }
 .list .empty { margin-top: 12vh; }

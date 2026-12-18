@@ -56,8 +56,21 @@ function dateLine(k) {
   return '';
 }
 
-// Remember the search and filter while moving between pages.
-const listState = { q: '', status: 'all' };
+// Remember the search while moving between pages. The status filter is also
+// kept after the app is closed:
+//   only   - show just this status (first tap on a button)
+//   hidden - statuses to leave out (second tap); third tap clears it again.
+//            While any are hidden, tapping another button hides that one too.
+const listState = { q: '', only: null, hidden: [] };
+try {
+  const saved = JSON.parse(localStorage.getItem('kitFilter') || '{}');
+  if (STATUSES.some(st => st.id === saved.only)) listState.only = saved.only;
+  if (Array.isArray(saved.hidden)) listState.hidden = saved.hidden.filter(h => STATUSES.some(st => st.id === h));
+} catch { /* ignore a bad saved filter */ }
+const saveFilter = () => localStorage.setItem('kitFilter', JSON.stringify({ only: listState.only, hidden: listState.hidden }));
+const chipClass = id => id === 'all'
+  ? (!listState.only && !listState.hidden.length ? 'on' : '')
+  : listState.only === id ? 'on' : listState.hidden.includes(id) ? 'off' : '';
 
 // ---------- List ----------
 
@@ -74,7 +87,7 @@ export async function renderList(view) {
     </div>
     <div class="chips" role="tablist">
       ${[{ id: 'all', label: 'All' }, ...STATUSES].map(s => `
-        <button class="chip ${listState.status === s.id ? 'on' : ''}" data-status="${s.id}">
+        <button class="chip ${chipClass(s.id)}" data-status="${s.id}">
           ${esc(s.label)} <span>${counts[s.id]}</span>
         </button>`).join('')}
     </div>
@@ -86,7 +99,7 @@ export async function renderList(view) {
   const draw = () => {
     const q = listState.q.trim().toLowerCase();
     const shown = kits.filter(k =>
-      (listState.status === 'all' || k.status === listState.status) &&
+      (listState.only ? k.status === listState.only : !listState.hidden.includes(k.status)) &&
       (!q || [k.name, k.manufacturer, k.type, k.scale, k.kitNumber, k.notes, k.shop, ...(k.parts || []).flatMap(p => [p.name, p.maker, p.partNo])].some(v => (v || '').toLowerCase().includes(q))));
 
     if (!kits.length) {
@@ -115,8 +128,14 @@ export async function renderList(view) {
 
   view.querySelector('#kit-search').addEventListener('input', e => { listState.q = e.target.value; draw(); });
   view.querySelectorAll('.chip').forEach(btn => btn.addEventListener('click', () => {
-    listState.status = btn.dataset.status;
-    view.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b === btn));
+    const id = btn.dataset.status;
+    if (id === 'all') { listState.only = null; listState.hidden = []; }
+    else if (listState.only === id) { listState.only = null; listState.hidden = [id]; }   // 2nd tap: hide
+    else if (listState.hidden.includes(id)) { listState.hidden = listState.hidden.filter(h => h !== id); } // 3rd tap: back to normal
+    else if (listState.hidden.length) { listState.hidden = [...listState.hidden, id]; }    // already hiding some: hide this too
+    else { listState.only = id; }                                                          // 1st tap: show only
+    saveFilter();
+    view.querySelectorAll('.chip').forEach(b => { b.className = `chip ${chipClass(b.dataset.status)}`; });
     draw();
   }));
 }
