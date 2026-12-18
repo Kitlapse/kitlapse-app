@@ -33,8 +33,11 @@ const toolOwned = t => t.status !== 'wishlist';
 const monthKey = k => /^\d{4}-\d{2}/.test(k.bought || '') ? k.bought.slice(0, 7) : 'none';
 const monthLabel = key => key === 'none' ? 'No date bought'
   : new Date(+key.slice(0, 4), +key.slice(5, 7) - 1, 1).toLocaleString('en-GB', { month: 'long', year: 'numeric' });
-const shopKey = k => (k.shop || '').trim() || 'none';
-const shopLabel = key => key === 'none' ? 'Shop not recorded' : key;
+// Gifted kits all go on one "Gifts" line rather than a line for each giver.
+const GIFTS = ':gifts';
+const shopKey = k => k.gift ? GIFTS : (k.shop || '').trim() || 'none';
+const shopLabel = key => key === 'none' ? 'Shop not recorded' : key === GIFTS ? 'Gifts' : key;
+const shopOrder = key => key === 'none' ? 2 : key === GIFTS ? 1 : 0;
 const statusLabel = id => (STATUSES.find(s => s.id === id) || {}).label || id;
 
 // Add up kits into groups, e.g. by month. Returns [{ key, total, count }].
@@ -105,7 +108,7 @@ export async function render(view, param) {
     .sort((a, b) => a.key === 'none' ? 1 : b.key === 'none' ? -1 : b.key.localeCompare(a.key));
 
   const shops = groupKits(owned, shopKey, k => num(k.price))
-    .sort((a, b) => a.key === 'none' ? 1 : b.key === 'none' ? -1 : b.total - a.total);
+    .sort((a, b) => shopOrder(a.key) - shopOrder(b.key) || b.total - a.total);
 
   view.innerHTML = `
     <section class="card cost-hero">
@@ -162,6 +165,7 @@ function renderDrill(view, param, kits) {
   let title, list, valueOf = kitSpent, subOf = k => {
     const bits = [];
     if (k.status === 'wishlist') bits.push(hasPrice(k.price) ? `Expected ${money(num(k.price))}` : 'No expected price');
+    else if (k.gift) bits.push(k.shop ? `Gift from ${k.shop}` : 'Gift');
     else bits.push(hasPrice(k.price) ? `Kit ${money(num(k.price))}` : 'Kit: no price');
     if (partsGot(k)) bits.push(`parts ${money(partsGot(k))}`);
     if (/^\d{4}-\d{2}-\d{2}/.test(k.bought || '')) bits.push(new Date(+k.bought.slice(0, 4), +k.bought.slice(5, 7) - 1, +k.bought.slice(8, 10)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }));
