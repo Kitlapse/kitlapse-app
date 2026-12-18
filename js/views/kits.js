@@ -102,7 +102,7 @@ export async function renderList(view) {
         <a class="item" href="#/kits/${encodeURIComponent(k.id)}">
           ${k.photo ? `<img class="thumb" src="${photoUrl(k.photo)}" alt="">` : `<div class="thumb none"></div>`}
           <div class="item-main">
-            <div class="item-title">${esc(k.name || 'Untitled kit')}</div>
+            <div class="item-title">${esc(k.name || 'Untitled kit')}${k.gift ? '<span class="tag-gift">Gift</span>' : ''}</div>
             <div class="item-sub">${esc([k.manufacturer, k.type, k.scale, k.kitNumber && '#' + k.kitNumber].filter(Boolean).join(' · '))}</div>
             ${dateLine(k) ? `<div class="item-sub item-date">${esc(dateLine(k))}</div>` : ''}
             ${partsLine(k) ? `<div class="item-sub">${esc(partsLine(k))}</div>` : ''}
@@ -126,7 +126,7 @@ export async function renderList(view) {
 export async function renderForm(view, id) {
   const isNew = id === 'new';
   const kit = isNew
-    ? { id: newId(), name: '', manufacturer: '', scale: '', kitNumber: '', type: '', price: '', shop: '', bought: today(), parts: [], status: 'stash', started: '', finished: '', notes: '', photo: null }
+    ? { id: newId(), name: '', manufacturer: '', scale: '', kitNumber: '', type: '', price: '', gift: false, shop: '', bought: today(), parts: [], status: 'stash', started: '', finished: '', notes: '', photo: null }
     : await get('kits', id);
 
   if (!kit) {
@@ -176,7 +176,8 @@ export async function renderForm(view, id) {
         <label><span id="price-label">${kit.status === 'wishlist' ? 'Expected price (£)' : 'Price paid (£)'}</span><input name="price" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(kit.price ?? '')}" placeholder="inc. postage"></label>
         <label>Date bought<input type="date" name="bought" value="${esc(kit.bought || '')}"></label>
       </div>
-      <label>Where bought<input name="shop" list="shops" value="${esc(kit.shop || '')}" placeholder="e.g. Hannants, eBay">
+      <label class="check-row"><input type="checkbox" name="gift" ${kit.gift ? 'checked' : ''}><span>Gift (price £0)</span></label>
+      <label><span id="shop-label">${kit.gift ? 'Gift from' : 'Where bought'}</span><input name="shop" list="shops" value="${esc(kit.shop || '')}" placeholder="${kit.gift ? 'e.g. John, Christmas' : 'e.g. Hannants, eBay'}">
         <datalist id="shops">${shops.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
 
       <section class="parts">
@@ -260,6 +261,21 @@ export async function renderForm(view, id) {
   view.querySelector('#add-part').addEventListener('click', () => partRow().querySelector('[data-f=name]').focus());
 
   // Wishlist kits record an expected price rather than a price paid.
+  // Gift: price fixed at £0 and "Where bought" becomes "Gift from".
+  // Unticking gives back whatever price was there before.
+  const shopLabel = view.querySelector('#shop-label');
+  let priceBeforeGift = kit.gift ? '' : el.price.value;
+  const updateGift = () => {
+    const gift = el.gift.checked;
+    if (gift && !el.price.disabled) priceBeforeGift = el.price.value;
+    el.price.value = gift ? '0' : (el.price.disabled ? priceBeforeGift : el.price.value);
+    el.price.disabled = gift;
+    shopLabel.textContent = gift ? 'Gift from' : 'Where bought';
+    el.shop.placeholder = gift ? 'e.g. John, Christmas' : 'e.g. Hannants, eBay';
+  };
+  el.gift.addEventListener('change', updateGift);
+  if (kit.gift) { el.price.value = '0'; el.price.disabled = true; }
+
   const priceLabel = view.querySelector('#price-label');
   form.querySelectorAll('input[name=status]').forEach(r => r.addEventListener('change', () => {
     priceLabel.textContent = r.value === 'wishlist' && r.checked ? 'Expected price (£)' : 'Price paid (£)';
@@ -321,7 +337,8 @@ export async function renderForm(view, id) {
       type: pickValue('type'),
       scale: pickValue('scale'),
       kitNumber: f.get('kitNumber').trim(),
-      price: toPrice(el.price.value),
+      gift: el.gift.checked,
+      price: el.gift.checked ? 0 : toPrice(el.price.value),
       shop: el.shop.value.trim(),
       bought: el.bought.value || '',
       parts: readParts(),
