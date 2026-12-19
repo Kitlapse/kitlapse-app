@@ -57,8 +57,13 @@ function run(store, mode, fn) {
 
 export const getAll = store => run(store, 'readonly', s => s.getAll());
 export const get = (store, id) => run(store, 'readonly', s => s.get(id));
-export const put = (store, item) => run(store, 'readwrite', s => s.put(item));
-export const remove = (store, id) => run(store, 'readwrite', s => s.delete(id));
+// Sync (sync.js) listens for saved changes so it can send them to GitHub.
+const changeListeners = [];
+export const onLocalChange = fn => changeListeners.push(fn);
+const changed = result => { changeListeners.forEach(fn => { try { fn(); } catch { /* ignore */ } }); return result; };
+
+export const put = (store, item) => run(store, 'readwrite', s => s.put(item)).then(changed);
+export const remove = (store, id) => run(store, 'readwrite', s => s.delete(id)).then(changed);
 export const count = store => run(store, 'readonly', s => s.count());
 
 // All records in a store with a given index value, e.g. a kit's log entries.
@@ -76,7 +81,7 @@ export function writeAll(stores, fn) {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error || new Error('Not saved'));
-  }));
+  })).then(changed);
 }
 
 // Delete everything in the build log for one kit (when the kit is deleted).

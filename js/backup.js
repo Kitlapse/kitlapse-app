@@ -9,7 +9,9 @@ import { openDb } from './db.js';
 const FORMAT = 'kitlapse-backup';
 const FORMAT_VERSION = 1;
 // Settings kept in localStorage (intro on/off, list filters) travel too.
+// Sync settings (token, repo, sync state) stay on the device: keys 'sync…'.
 const SKIP_LOCAL = ['lastBackup'];
+const skipLocal = k => SKIP_LOCAL.includes(k) || k.startsWith('sync');
 
 // ---------- Turning stored values into JSON and back ----------
 
@@ -86,6 +88,7 @@ export async function createBackup(appVersion) {
     const { keys, values } = await readStore(db, name);
     const records = [];
     for (let i = 0; i < values.length; i++) {
+      if (keys && typeof keys[i] === 'string' && keys[i].startsWith('sync')) continue; // sync state stays on the device
       const value = await encode(values[i]);
       records.push(keys ? { key: await encode(keys[i]), value } : { value });
     }
@@ -94,7 +97,7 @@ export async function createBackup(appVersion) {
   const local = {};
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (!SKIP_LOCAL.includes(k)) local[k] = localStorage.getItem(k);
+    if (!skipLocal(k)) local[k] = localStorage.getItem(k);
   }
   const created = new Date();
   const text = JSON.stringify({
@@ -156,7 +159,7 @@ export async function restoreBackup(data) {
   });
   if (data.localStorage) {
     for (const [k, v] of Object.entries(data.localStorage)) {
-      if (!SKIP_LOCAL.includes(k)) localStorage.setItem(k, v);
+      if (!skipLocal(k)) localStorage.setItem(k, v);
     }
   }
   return { skipped };

@@ -1,13 +1,14 @@
 import { getMeta, setMeta, requestPersistence, count } from './db.js';
 import { esc, releasePhotoUrls } from './util.js';
 import { createBackup, readBackupFile, restoreBackup, saveFile, formatSize } from './backup.js';
+import * as sync from './sync.js';
 import * as kits from './views/kits.js';
 import * as paints from './views/paints.js';
 import * as costs from './views/costs.js';
 import * as tools from './views/tools.js';
 import * as buildlog from './views/buildlog.js';
 
-export const APP_VERSION = '0.9.2';
+export const APP_VERSION = '0.9.3';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
@@ -60,6 +61,7 @@ async function renderSettings(v) {
       <div class="row"><span class="label">Running from home screen</span><span>${yesNo(standalone, 'Yes', 'No, in browser')}</span></div>
       <div class="row"><span class="label">Version</span><span>${APP_VERSION}</span></div>
     </section>
+    <section class="card" id="sync-card"></section>
     <section class="card">
       <h2>Intro</h2>
       <label class="switch-row"><span>Play KITLAPSE intro when the app opens</span>
@@ -87,6 +89,108 @@ async function renderSettings(v) {
     else localStorage.setItem('introOff', '1');
   });
   wireBackup(v);
+  renderSyncCard(v.querySelector('#sync-card'));
+}
+
+// ---------- Sync with GitHub (Settings card) ----------
+
+function when(iso) {
+  return iso ? new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : 'never';
+}
+
+function syncStatusHtml() {
+  const st = sync.getStatus();
+  const cls = !st ? '' : st.state === 'error' ? 'bad' : st.state === 'ok' ? 'ok' : '';
+  return `
+    <div class="row"><span class="label">Status</span><span class="${cls}" id="sync-state">${esc(st ? st.message : 'Not synced yet')}</span></div>
+    <div class="row"><span class="label">Last synced</span><span>${esc(when(sync.lastSyncTime()))}</span></div>
+    <div class="row"><span class="label">Changes waiting</span><span>${sync.hasUnsentChanges() ? 'Yes' : 'None'}</span></div>`;
+}
+
+function renderSyncCard(card, note = '') {
+  if (!card || !card.isConnected) return;
+  if (!sync.isConfigured()) {
+    card.innerHTML = `
+      <h2>Sync with GitHub</h2>
+      <p class="small">Keeps your data the same on iPhone, iPad and in a browser, using your private GitHub repo. Paste the access token on each device once. It stays on this device only.</p>
+      <form class="form" id="sync-form" autocomplete="off">
+        <label>Repo<input id="sync-repo" value="${esc(sync.getRepo())}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+        <label>Access token<input id="sync-token" type="password" placeholder="github_pat_…" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+        <button class="btn wide" id="sync-connect">Connect</button>
+      </form>
+      <p class="small" id="sync-note">${esc(note)}</p>`;
+    const form = card.querySelector('#sync-form');
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const repo = card.querySelector('#sync-repo').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, '');
+      const token = card.querySelector('#sync-token').value.trim();
+      const noteEl = card.querySelector('#sync-note');
+      if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { noteEl.textContent = 'Enter the repo as owner/name, e.g. Kitlapse/kitlapse-data.'; return; }
+      if (!token) { noteEl.textContent = 'Paste the access token first.'; return; }
+      const btn = card.querySelector('#sync-connect');
+      btn.disabled = true; btn.textContent = 'Checking…';
+      try {
+        const branch = await sync.testConnection(repo, token);
+        sync.connect(repo, token, branch);
+        renderSyncCard(card);
+        runSync(card, 'manual');
+      } catch (err) {
+        noteEl.textContent = err.message === 'offline' ? 'No connection. Try again when you have signal.' : (err.message || String(err));
+        btn.disabled = false; btn.textContent = 'Connect';
+      }
+    });
+    return;
+  }
+  card.innerHTML = `
+    <h2>Sync with GitHub</h2>
+    <div class="row"><span class="label">Repo</span><span>${esc(sync.getRepo())}</span></div>
+    ${syncStatusHtml()}
+    <div id="sync-choice" hidden></div>
+    <button class="btn wide" id="sync-now">Sync now</button>
+    <p class="small" id="sync-note">${esc(note)}</p>
+    <p class="small">Syncs when the app opens, when you come back to it, and a few seconds after each change. Changes from different devices are combined; if the same item was changed on two devices, the most recent change wins. GitHub keeps every past version.</p>
+    <button class="link-btn" id="sync-off">Disconnect this device</button>`;
+  card.querySelector('#sync-now').addEventListener('click', () => runSync(card, 'manual'));
+  card.querySelector('#sync-off').addEventListener('click', () => {
+    if (!confirm('Stop syncing on this device and forget the token?\n\nYour data stays on this device and on GitHub.')) return;
+    sync.disconnect();
+    renderSyncCard(card, 'Disconnected. Paste the token again to reconnect.');
+  });
+  const st = sync.getStatus();
+  if (st && st.state === 'choice') runSync(card, 'manual');
+}
+
+async function runSync(card, reason, choice) {
+  const btn = card.querySelector('#sync-now');
+  const noteEl = card.querySelector('#sync-note');
+  if (btn) { btn.disabled = true; btn.textContent = 'Syncing…'; }
+  try {
+    const r = await sync.syncNow(reason, { choice, onProgress: t => { if (noteEl) noteEl.textContent = t; } });
+    if (r.needsChoice) { showSyncChoice(card, r.remote); return; }
+    renderSyncCard(card, r.pulled ? 'This device now has the latest data from GitHub.' : '');
+  } catch (e) {
+    renderSyncCard(card);
+  }
+}
+
+// First sync on a device that already has data, when GitHub has data too.
+function showSyncChoice(card, remote) {
+  const box = card.querySelector('#sync-choice');
+  const btn = card.querySelector('#sync-now');
+  if (btn) btn.hidden = true;
+  box.hidden = false;
+  box.innerHTML = `
+    <p class="small"><b>GitHub already has Kitlapse data</b>, saved ${esc(when(remote.savedAt))} from ${esc(remote.device || 'another device')}. This device has data too. Which should be kept?</p>
+    <button class="btn wide" id="sync-use-remote">Use GitHub's data on this device</button>
+    <p class="small">Replaces what's on this device with the data from GitHub.</p>
+    <button class="btn wide danger" id="sync-use-local">Replace GitHub's data with this device's</button>
+    <p class="small">GitHub keeps the old version in its history.</p>`;
+  box.querySelector('#sync-use-remote').addEventListener('click', () => {
+    if (confirm('Replace everything on this device with the data from GitHub?')) runSync(card, 'manual', 'remote');
+  });
+  box.querySelector('#sync-use-local').addEventListener('click', () => {
+    if (confirm('Replace the data on GitHub with this device\'s data?')) runSync(card, 'manual', 'local');
+  });
 }
 
 const STORE_LABELS = { kits: ['kit', 'kits'], paints: ['paint', 'paints'], tools: ['tool', 'tools'], buildlog: ['build log entry', 'build log entries'], logphotos: ['build log photo', 'build log photos'] };
@@ -150,6 +254,7 @@ function wireBackup(v) {
       if (!ok) return;
       rInfo.textContent = 'Restoring…';
       const { skipped } = await restoreBackup(data);
+      sync.markLocalEdit(); // the restored data is the newest save
       alert('Restore complete.' + (skipped.length ? `\n\nSkipped (needs a newer app): ${skipped.join(', ')}` : ''));
       location.hash = '#/kits';
       location.reload();
@@ -270,6 +375,25 @@ function fixKeyboardShift() {
   }
 }
 
+// Sync on open, on coming back to the app, and when the signal returns.
+// After data arrives from another device, redraw the page unless a form is
+// open (so nothing being typed is lost).
+function startSync() {
+  sync.setAppVersion(APP_VERSION);
+  const quiet = reason => sync.syncNow(reason).catch(() => {});
+  window.addEventListener('kitlapse-sync-applied', () => {
+    const [key, param] = location.hash.replace(/^#\/?/, '').split('/');
+    const editing = param && ['kits', 'paints', 'tools'].includes(key) || (key === 'log' && location.hash.split('/').length > 3);
+    if (key !== 'settings' && !editing) render().catch(showError);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') quiet('resume');
+    else if (sync.hasUnsentChanges()) quiet('hide'); // send before iOS pauses the app
+  });
+  window.addEventListener('online', () => quiet('online'));
+  quiet('open');
+}
+
 async function start() {
   applyViewportFix();
   window.addEventListener('resize', applyViewportFix);
@@ -280,6 +404,7 @@ async function start() {
   if (!(await getMeta('firstOpened'))) await setMeta('firstOpened', Date.now());
   requestPersistence().catch(() => {});
   await render();
+  startSync();
 
   if ('serviceWorker' in navigator) {
     // When a new version has been installed, reload once so it shows straight away.
