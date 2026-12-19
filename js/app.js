@@ -8,7 +8,7 @@ import * as costs from './views/costs.js';
 import * as tools from './views/tools.js';
 import * as buildlog from './views/buildlog.js';
 
-export const APP_VERSION = '0.9.3';
+export const APP_VERSION = '0.9.4';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
@@ -342,11 +342,19 @@ function setupSplash() {
 // the page to the full screen height instead (confirmed on Paul's iPhone,
 // iOS 27.2, 2026-12-17). In a normal browser tab nothing changes.
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+// screen.width/height don't swap when an iPad (or iPhone) is turned sideways,
+// so work out the screen's height for the way it's held now. Only size the page
+// to the screen when the app fills the screen's width; in iPad Split View,
+// Slide Over or Stage Manager the window is smaller, so leave it to the browser.
 function applyViewportFix() {
   const root = document.documentElement;
-  const on = isStandalone();
+  const landscape = window.innerWidth > window.innerHeight;
+  const long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height);
+  const fullW = landscape ? long : short, fullH = landscape ? short : long;
+  const on = isStandalone() && Math.abs(window.innerWidth - fullW) <= 2;
   root.classList.toggle('vp-fix', on);
-  if (on) root.style.setProperty('--full-h', `${Math.max(screen.width, screen.height)}px`);
+  if (on) root.style.setProperty('--full-h', `${fullH}px`);
+  else root.style.removeProperty('--full-h');
   localStorage.removeItem('fullFix'); // old Settings switch, no longer used
 }
 
@@ -397,6 +405,7 @@ function startSync() {
 async function start() {
   applyViewportFix();
   window.addEventListener('resize', applyViewportFix);
+  window.addEventListener('orientationchange', () => setTimeout(applyViewportFix, 300));
   fixKeyboardShift();
   setupSplash();
   // Count app opens, so we can confirm storage survives closing the app.
