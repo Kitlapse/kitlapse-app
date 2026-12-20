@@ -5,7 +5,7 @@ import { esc } from '../util.js';
 const LINKS = [
   { id: 'youtube',   name: 'YouTube',   handle: '@Kitlapse',       url: 'https://www.youtube.com/@Kitlapse' },
   { id: 'instagram', name: 'Instagram', handle: 'kitlapse',        url: 'https://www.instagram.com/kitlapse' },
-  { id: 'tiktok',    name: 'TikTok',    handle: '@Kitlapse',       url: 'https://www.tiktok.com/@Kitlapse' },
+  { id: 'tiktok',    name: 'TikTok',    handle: '@kitlapse',       url: 'https://www.tiktok.com/@kitlapse' },
   { id: 'facebook',  name: 'Facebook',  handle: 'kitlapse',        url: 'https://www.facebook.com/kitlapse' },
   { id: 'website',   name: 'Website',   handle: 'kitlapse.co.uk',  url: 'https://www.kitlapse.co.uk' },
 ];
