@@ -10,7 +10,7 @@ const stockLabel = id => (STOCK.find(s => s.id === id) || STOCK[0]).label;
 
 // Brands always offered in the dropdown; any others you've used are added.
 const BRANDS = ['AK', 'Humbrol', 'Mr Hobby', 'Revell', 'Tamiya', 'Vallejo'];
-const TYPES = ['Acrylic', 'Lacquer', 'Enamel', 'Spray can'];
+const TYPES = ['Acrylic', 'Lacquer', 'Enamel', 'Spray can', 'Primer'];
 const FINISHES = ['Flat', 'Gloss', 'Semi-gloss', 'Metallic', 'Clear'];
 const OTHER = '__other';
 
@@ -19,6 +19,43 @@ const byName = (a, b) => (a || '').localeCompare(b || '', 'en-GB', { sensitivity
 const byCode = (a, b) => (a.code || '').localeCompare(b.code || '', 'en-GB', { numeric: true, sensitivity: 'base' }) || byName(a.name, b.name);
 export const money = n => '£' + Number(n).toFixed(2);
 
+// Colour groups for the colour filter. Each paint's group is guessed from its
+// name unless one has been chosen on the form (field colourGroup).
+export const COLOUR_GROUPS = [
+  { id: 'black',  label: 'Blacks',  dot: '#111111', words: ['black', 'nato black'] },
+  { id: 'white',  label: 'Whites',  dot: '#ffffff', words: ['white', 'cream', 'ivory'] },
+  { id: 'grey',   label: 'Greys',   dot: '#8a8a8a', words: ['grey', 'gray'] },
+  { id: 'metal',  label: 'Silvers & metals', dot: 'linear-gradient(135deg,#f4f4f4,#8d8d8d 55%,#dcdcdc)',
+    words: ['silver', 'aluminium', 'aluminum', 'chrome', 'gun metal', 'gunmetal', 'steel', 'iron', 'titanium', 'metal', 'metallic'] },
+  { id: 'gold',   label: 'Golds & brass', dot: 'linear-gradient(135deg,#f3d77a,#b8901f)', words: ['gold', 'brass', 'bronze', 'copper'] },
+  { id: 'red',    label: 'Reds',    dot: '#c62828', words: ['red', 'maroon', 'crimson', 'pink', 'scarlet'] },
+  { id: 'orange', label: 'Oranges', dot: '#ef7a00', words: ['orange'] },
+  { id: 'yellow', label: 'Yellows', dot: '#f6d21a', words: ['yellow'] },
+  { id: 'green',  label: 'Greens',  dot: '#4b7d3a', words: ['green', 'olive', 'olive drab'] },
+  { id: 'blue',   label: 'Blues',   dot: '#1f5ae0', words: ['blue', 'navy', 'azure', 'cobalt'] },
+  { id: 'purple', label: 'Purples', dot: '#6a3d9a', words: ['purple', 'violet'] },
+  { id: 'brown',  label: 'Browns & earths', dot: '#8b5a2b',
+    words: ['brown', 'earth', 'tan', 'buff', 'khaki', 'sand', 'desert', 'wood', 'rust', 'leather', 'dunkelgelb'] },
+  { id: 'clear',  label: 'Clears',  dot: 'repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/8px 8px', words: ['clear', 'smoke'] },
+  { id: 'other',  label: 'Other',   dot: 'repeating-linear-gradient(45deg,#ccc 0 3px,#fff 3px 6px)', words: [] },
+];
+const groupOf = id => COLOUR_GROUPS.find(g => g.id === id);
+// Guess from the name: the colour word that comes last wins, so "Black green"
+// is green and "Flat black" is black. "Clear …" and "Smoke" always count as clear.
+export function guessColourGroup(p) {
+  const name = ` ${(p.name || '').toLowerCase().replace(/[^a-z]+/g, ' ')} `;
+  if (/ (clear|smoke) /.test(name) || p.finish === 'Clear') return 'clear';
+  let best = null, bestAt = -1;
+  for (const g of COLOUR_GROUPS) for (const w of g.words) {
+    const at = name.lastIndexOf(` ${w} `);
+    if (at >= 0 && at + w.length > bestAt) { best = g.id; bestAt = at + w.length; }
+  }
+  if (!best && p.finish === 'Metallic') return 'metal';
+  return best || 'other';
+}
+export const colourGroupOf = p => (groupOf(p.colourGroup) ? p.colourGroup : guessColourGroup(p));
+const dotStyle = g => `background:${g.dot}`;
+
 // Filter buttons work like the Kits ones, and the choice is kept after the app is closed:
 //   only   - show just this stock status (first tap on a button)
 //   hidden - statuses to leave out (second tap); third tap clears it again.
@@ -26,13 +63,24 @@ export const money = n => '£' + Number(n).toFixed(2);
 // "Shopping list" is a shortcut that shows Low and Need together; tap it again to go back to All.
 const SHOP = 'shop';
 const isStock = id => STOCK.some(st => st.id === id);
-const listState = { q: '', only: null, hidden: [] };
+// The colour row (cOnly / cHidden) works the same way and combines with the status row.
+const listState = { q: '', only: null, hidden: [], cOnly: null, cHidden: [] };
 try {
   const saved = JSON.parse(localStorage.getItem('paintFilter') || '{}');
   if (isStock(saved.only) || saved.only === SHOP) listState.only = saved.only;
   if (Array.isArray(saved.hidden)) listState.hidden = saved.hidden.filter(isStock);
+  if (groupOf(saved.cOnly)) listState.cOnly = saved.cOnly;
+  if (Array.isArray(saved.cHidden)) listState.cHidden = saved.cHidden.filter(groupOf);
 } catch { /* ignore a bad saved filter */ }
-const saveFilter = () => localStorage.setItem('paintFilter', JSON.stringify({ only: listState.only, hidden: listState.hidden }));
+const saveFilter = () => localStorage.setItem('paintFilter', JSON.stringify(
+  { only: listState.only, hidden: listState.hidden, cOnly: listState.cOnly, cHidden: listState.cHidden }));
+const colourChipClass = id => id === 'all'
+  ? (!listState.cOnly && !listState.cHidden.length ? 'on' : '')
+  : listState.cOnly === id ? 'on' : listState.cHidden.includes(id) ? 'off' : '';
+const passesColour = p => {
+  const g = colourGroupOf(p);
+  return listState.cOnly ? g === listState.cOnly : !listState.cHidden.includes(g);
+};
 const chipClass = id => id === 'all'
   ? (!listState.only && !listState.hidden.length ? 'on' : '')
   : listState.only === id ? 'on' : listState.hidden.includes(id) ? 'off' : '';
@@ -48,6 +96,10 @@ export async function renderList(view) {
   const counts = { all: paints.length, [SHOP]: paints.filter(p => p.stock === 'low' || p.stock === 'need').length };
   for (const st of STOCK) counts[st.id] = paints.filter(p => p.stock === st.id).length;
   const chips = [{ id: 'all', label: 'All' }, ...STOCK, { id: SHOP, label: 'Shopping list' }];
+  // Colour buttons: only groups you have paints in (or that a saved filter names).
+  const cCounts = {};
+  for (const p of paints) { const g = colourGroupOf(p); cCounts[g] = (cCounts[g] || 0) + 1; }
+  const cChips = COLOUR_GROUPS.filter(g => cCounts[g.id] || listState.cOnly === g.id || listState.cHidden.includes(g.id));
 
   view.innerHTML = `
     <div class="search">
@@ -59,6 +111,13 @@ export async function renderList(view) {
           ${esc(f.label)} <span>${counts[f.id]}</span>
         </button>`).join('')}
     </div>
+    ${cChips.length ? `<div class="chips colour-chips" role="tablist" aria-label="Colour">
+      <button class="chip ${colourChipClass('all')}" data-colour="all">All colours</button>
+      ${cChips.map(g => `
+        <button class="chip ${colourChipClass(g.id)}" data-colour="${g.id}">
+          <i class="dot" style="${dotStyle(g)}"></i>${esc(g.label)} <span>${cCounts[g.id] || 0}</span>
+        </button>`).join('')}
+    </div>` : ''}
     <div id="paint-list"></div>
     <a class="fab" href="#/paints/new" aria-label="Add paint">+</a>`;
 
@@ -66,8 +125,8 @@ export async function renderList(view) {
 
   const draw = () => {
     const q = listState.q.trim().toLowerCase();
-    const shown = paints.filter(p => passes(p) &&
-      (!q || [p.brand, p.code, p.name, p.type, p.finish, p.notes].some(v => (v || '').toLowerCase().includes(q))));
+    const shown = paints.filter(p => passes(p) && passesColour(p) &&
+      (!q || [p.brand, p.code, p.name, p.type, p.finish, p.notes, groupOf(colourGroupOf(p)).label].some(v => (v || '').toLowerCase().includes(q))));
 
     if (!paints.length) {
       listEl.innerHTML = `<div class="empty"><h2>No paints yet</h2><p>Tap + to add your first paint.</p></div>`;
@@ -105,7 +164,7 @@ export async function renderList(view) {
   draw();
 
   view.querySelector('#paint-search').addEventListener('input', e => { listState.q = e.target.value; draw(); });
-  view.querySelectorAll('.chip').forEach(btn => btn.addEventListener('click', () => {
+  view.querySelectorAll('.chip[data-filter]').forEach(btn => btn.addEventListener('click', () => {
     const id = btn.dataset.filter;
     if (id === 'all') { listState.only = null; listState.hidden = []; }
     else if (id === SHOP) { listState.hidden = []; listState.only = listState.only === SHOP ? null : SHOP; }
@@ -114,7 +173,19 @@ export async function renderList(view) {
     else if (listState.hidden.length) { listState.hidden = [...listState.hidden, id]; }    // already hiding some: hide this too
     else { listState.only = id; }                                                          // 1st tap: show only
     saveFilter();
-    view.querySelectorAll('.chip').forEach(b => { b.className = `chip ${chipClass(b.dataset.filter)}`; });
+    view.querySelectorAll('.chip[data-filter]').forEach(b => { b.className = `chip ${chipClass(b.dataset.filter)}`; });
+    draw();
+  }));
+  view.querySelectorAll('.chip[data-colour]').forEach(btn => btn.addEventListener('click', () => {
+    const id = btn.dataset.colour;
+    const st = listState;
+    if (id === 'all') { st.cOnly = null; st.cHidden = []; }
+    else if (st.cOnly === id) { st.cOnly = null; st.cHidden = [id]; }                   // 2nd tap: hide
+    else if (st.cHidden.includes(id)) { st.cHidden = st.cHidden.filter(h => h !== id); } // 3rd tap: back to normal
+    else if (st.cHidden.length) { st.cHidden = [...st.cHidden, id]; }                    // already hiding some: hide this too
+    else { st.cOnly = id; }                                                              // 1st tap: show only
+    saveFilter();
+    view.querySelectorAll('.chip[data-colour]').forEach(b => { b.className = `chip ${colourChipClass(b.dataset.colour)}`; });
     draw();
   }));
 }
@@ -160,6 +231,10 @@ export async function renderForm(view, id) {
         <label>Type<select name="type">${options(TYPES, paint.type)}</select></label>
         <label>Finish<select name="finish">${options(FINISHES, paint.finish)}</select></label>
       </div>
+      <label>Colour group<select name="colourGroup">
+          <option value="" id="cg-auto"></option>
+          ${COLOUR_GROUPS.map(g => `<option value="${g.id}" ${paint.colourGroup === g.id ? 'selected' : ''}>${esc(g.label)}</option>`).join('')}
+        </select></label>
       <fieldset class="seg seg-3">
         <legend>Stock</legend>
         ${STOCK.map(s => `
@@ -193,6 +268,14 @@ export async function renderForm(view, id) {
     brandBox.hidden = el.brandPick.value !== OTHER;
     if (!brandBox.hidden) el.brandOther.focus();
   });
+  // "Automatic" shows what the name guess currently gives, and updates as you type.
+  const autoOpt = view.querySelector('#cg-auto');
+  const showGuess = () => {
+    autoOpt.textContent = `Automatic (${groupOf(guessColourGroup({ name: el.name.value, finish: el.finish.value })).label})`;
+  };
+  el.name.addEventListener('input', showGuess);
+  el.finish.addEventListener('change', showGuess);
+  showGuess();
   const brandValue = () => el.brandPick.value === OTHER ? el.brandOther.value.trim() : el.brandPick.value;
 
   // Colour picker: the swatch shows the chosen colour; "No colour" clears it.
@@ -230,6 +313,7 @@ export async function renderForm(view, id) {
       brand, code, name,
       type: el.type.value,
       finish: el.finish.value,
+      colourGroup: el.colourGroup.value,
       stock: (form.querySelector('input[name=stock]:checked') || {}).value || 'got',
       colour,
       price: price === '' ? '' : Math.round(parseFloat(price) * 100) / 100,
