@@ -8,7 +8,7 @@ import * as costs from './views/costs.js';
 import * as tools from './views/tools.js';
 import * as buildlog from './views/buildlog.js';
 
-export const APP_VERSION = '0.9.5';
+export const APP_VERSION = '0.9.6';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');

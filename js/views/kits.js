@@ -63,13 +63,23 @@ const SPANNER = `<svg class="log-icon" viewBox="0 0 24 24" role="img" aria-label
 //   only   - show just this status (first tap on a button)
 //   hidden - statuses to leave out (second tap); third tap clears it again.
 //            While any are hidden, tapping another button hides that one too.
-const listState = { q: '', only: null, hidden: [] };
+// The Type row (tOnly / tHidden) works the same way and combines with the status row.
+const NO_TYPE = '__none';
+const typeKey = k => (k.type || '').trim() || NO_TYPE;
+const listState = { q: '', only: null, hidden: [], tOnly: null, tHidden: [] };
 try {
   const saved = JSON.parse(localStorage.getItem('kitFilter') || '{}');
   if (STATUSES.some(st => st.id === saved.only)) listState.only = saved.only;
   if (Array.isArray(saved.hidden)) listState.hidden = saved.hidden.filter(h => STATUSES.some(st => st.id === h));
+  if (typeof saved.tOnly === 'string') listState.tOnly = saved.tOnly;
+  if (Array.isArray(saved.tHidden)) listState.tHidden = saved.tHidden.filter(t => typeof t === 'string');
 } catch { /* ignore a bad saved filter */ }
-const saveFilter = () => localStorage.setItem('kitFilter', JSON.stringify({ only: listState.only, hidden: listState.hidden }));
+const saveFilter = () => localStorage.setItem('kitFilter', JSON.stringify(
+  { only: listState.only, hidden: listState.hidden, tOnly: listState.tOnly, tHidden: listState.tHidden }));
+const typeChipClass = id => id === 'all'
+  ? (!listState.tOnly && !listState.tHidden.length ? 'on' : '')
+  : listState.tOnly === id ? 'on' : listState.tHidden.includes(id) ? 'off' : '';
+const passesType = k => listState.tOnly ? typeKey(k) === listState.tOnly : !listState.tHidden.includes(typeKey(k));
 const chipClass = id => id === 'all'
   ? (!listState.only && !listState.hidden.length ? 'on' : '')
   : listState.only === id ? 'on' : listState.hidden.includes(id) ? 'off' : '';
@@ -85,6 +95,17 @@ export async function renderList(view) {
   const counts = { all: kits.length };
   for (const s of STATUSES) counts[s.id] = kits.filter(k => k.status === s.id).length;
 
+  // Type buttons: only types you have kits in (or that a saved filter names),
+  // in the dropdown's order, then any typed via "Other…", then "No type".
+  const tCounts = {};
+  for (const k of kits) tCounts[typeKey(k)] = (tCounts[typeKey(k)] || 0) + 1;
+  const present = new Set([...Object.keys(tCounts), listState.tOnly, ...listState.tHidden].filter(Boolean));
+  const typeChips = [
+    ...TYPES.filter(t => present.has(t)),
+    ...[...present].filter(t => t !== NO_TYPE && !TYPES.includes(t)).sort(),
+    ...(present.has(NO_TYPE) ? [NO_TYPE] : []),
+  ];
+
   view.innerHTML = `
     <div class="search">
       <input type="search" id="kit-search" placeholder="Search name, maker, scale, kit no." value="${esc(listState.q)}" autocomplete="off">
@@ -95,6 +116,13 @@ export async function renderList(view) {
           ${esc(s.label)} <span>${counts[s.id]}</span>
         </button>`).join('')}
     </div>
+    ${typeChips.length > 1 || listState.tOnly || listState.tHidden.length ? `<div class="chips colour-chips" role="tablist" aria-label="Type">
+      <button class="chip ${typeChipClass('all')}" data-type="all">All types</button>
+      ${typeChips.map(t => `
+        <button class="chip ${typeChipClass(t)}" data-type="${esc(t)}">
+          ${esc(t === NO_TYPE ? 'No type' : t)} <span>${tCounts[t] || 0}</span>
+        </button>`).join('')}
+    </div>` : ''}
     <ul class="list" id="kit-list"></ul>
     <a class="fab" href="#/kits/new" aria-label="Add kit">+</a>`;
 
@@ -103,7 +131,7 @@ export async function renderList(view) {
   const draw = () => {
     const q = listState.q.trim().toLowerCase();
     const shown = kits.filter(k =>
-      (listState.only ? k.status === listState.only : !listState.hidden.includes(k.status)) &&
+      (listState.only ? k.status === listState.only : !listState.hidden.includes(k.status)) && passesType(k) &&
       (!q || [k.name, k.manufacturer, k.type, k.scale, k.kitNumber, k.notes, k.shop, ...(k.parts || []).flatMap(p => [p.name, p.maker, p.partNo])].some(v => (v || '').toLowerCase().includes(q))));
 
     if (!kits.length) {
@@ -131,7 +159,7 @@ export async function renderList(view) {
   draw();
 
   view.querySelector('#kit-search').addEventListener('input', e => { listState.q = e.target.value; draw(); });
-  view.querySelectorAll('.chip').forEach(btn => btn.addEventListener('click', () => {
+  view.querySelectorAll('.chip[data-status]').forEach(btn => btn.addEventListener('click', () => {
     const id = btn.dataset.status;
     if (id === 'all') { listState.only = null; listState.hidden = []; }
     else if (listState.only === id) { listState.only = null; listState.hidden = [id]; }   // 2nd tap: hide
@@ -139,7 +167,19 @@ export async function renderList(view) {
     else if (listState.hidden.length) { listState.hidden = [...listState.hidden, id]; }    // already hiding some: hide this too
     else { listState.only = id; }                                                          // 1st tap: show only
     saveFilter();
-    view.querySelectorAll('.chip').forEach(b => { b.className = `chip ${chipClass(b.dataset.status)}`; });
+    view.querySelectorAll('.chip[data-status]').forEach(b => { b.className = `chip ${chipClass(b.dataset.status)}`; });
+    draw();
+  }));
+  view.querySelectorAll('.chip[data-type]').forEach(btn => btn.addEventListener('click', () => {
+    const id = btn.dataset.type;
+    const st = listState;
+    if (id === 'all') { st.tOnly = null; st.tHidden = []; }
+    else if (st.tOnly === id) { st.tOnly = null; st.tHidden = [id]; }                   // 2nd tap: hide
+    else if (st.tHidden.includes(id)) { st.tHidden = st.tHidden.filter(h => h !== id); } // 3rd tap: back to normal
+    else if (st.tHidden.length) { st.tHidden = [...st.tHidden, id]; }                    // already hiding some: hide this too
+    else { st.tOnly = id; }                                                              // 1st tap: show only
+    saveFilter();
+    view.querySelectorAll('.chip[data-type]').forEach(b => { b.className = `chip ${typeChipClass(b.dataset.type)}`; });
     draw();
   }));
 }
