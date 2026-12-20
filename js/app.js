@@ -7,8 +7,9 @@ import * as paints from './views/paints.js';
 import * as costs from './views/costs.js';
 import * as tools from './views/tools.js';
 import * as buildlog from './views/buildlog.js';
+import * as links from './views/links.js';
 
-export const APP_VERSION = '0.9.6';
+export const APP_VERSION = '0.9.7';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');
@@ -21,6 +22,7 @@ const routes = {
   paints: { title: 'Paints', render: (v, id) => id ? paints.renderForm(v, id) : paints.renderList(v) },
   tools:  { title: 'Tools', render: (v, id) => id ? tools.renderForm(v, id) : tools.renderList(v) },
   costs:  { title: 'Costs', render: (v, key) => costs.render(v, key) },
+  links:  { title: 'Links', render: v => links.render(v) },
   // Build log belongs to a kit, so the Kits tab stays highlighted.
   log:    { tab: 'kits', title: 'Build log', render: (v, kitId, entryId) => entryId ? buildlog.renderEntry(v, kitId, entryId) : buildlog.renderLog(v, kitId) },
   settings: { title: 'Settings', render: renderSettings },

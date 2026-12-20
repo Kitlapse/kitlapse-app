@@ -389,3 +389,20 @@ a.cost-parts { display: block; color: inherit; text-decoration: none; }
   display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px;
   border: 1px solid rgba(128,128,128,.6);
 }
+
+/* Links page (0.9.7) */
+.links-intro { margin: 4px 0 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .5px; font-size: 14px; }
+.links { display: flex; flex-direction: column; gap: 10px; }
+.link-card {
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 16px; min-height: 64px; box-sizing: border-box;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  color: var(--text); text-decoration: none;
+}
+.link-card:active { background: rgba(31, 90, 224, .12); }
+.link-card > svg:first-child { width: 32px; height: 32px; flex: none; color: var(--accent); }
+.link-card.link-youtube > svg:first-child { color: #FF0000; }
+.link-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.link-text b { font-size: 17px; }
+.link-text span { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-go { width: 20px; height: 20px; color: var(--muted); flex: none; }
