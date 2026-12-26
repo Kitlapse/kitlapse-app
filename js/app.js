@@ -9,7 +9,7 @@ import * as tools from './views/tools.js';
 import * as buildlog from './views/buildlog.js';
 import * as links from './views/links.js';
 
-export const APP_VERSION = '0.9.8';
+export const APP_VERSION = '0.9.9';
 
 const view = document.getElementById('view');
 const title = document.getElementById('page-title');

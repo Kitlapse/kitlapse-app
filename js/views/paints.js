@@ -17,6 +17,10 @@ const OTHER = '__other';
 const byName = (a, b) => (a || '').localeCompare(b || '', 'en-GB', { sensitivity: 'base' });
 // Natural order for codes, so XF-2 comes before XF-10.
 const byCode = (a, b) => (a.code || '').localeCompare(b.code || '', 'en-GB', { numeric: true, sensitivity: 'base' }) || byName(a.name, b.name);
+// Number of pots/cans. Paints saved before quantities existed count as 1, or 0 if marked Need.
+export const qtyOf = p => Number.isInteger(p.qty) ? p.qty : (p.stock === 'need' ? 0 : 1);
+// Quantity drives stock at the ends: 0 means Need; back above 0 from Need means Got. Low is set by hand.
+export const stockForQty = (qty, stock) => qty === 0 ? 'need' : stock === 'need' ? 'got' : stock;
 export const money = n => '£' + Number(n).toFixed(2);
 
 // Colour groups for the colour filter. Each paint's group is guessed from its
@@ -95,6 +99,11 @@ export async function renderList(view) {
 
   const counts = { all: paints.length, [SHOP]: paints.filter(p => p.stock === 'low' || p.stock === 'need').length };
   for (const st of STOCK) counts[st.id] = paints.filter(p => p.stock === st.id).length;
+  const countStock = () => {
+    const c = { all: paints.length, [SHOP]: paints.filter(p => p.stock === 'low' || p.stock === 'need').length };
+    for (const st of STOCK) c[st.id] = paints.filter(p => p.stock === st.id).length;
+    view.querySelectorAll('.chip[data-filter] span').forEach(sp => { sp.textContent = c[sp.parentNode.dataset.filter]; });
+  };
   const chips = [{ id: 'all', label: 'All' }, ...STOCK, { id: SHOP, label: 'Shopping list' }];
   // Colour buttons: only groups you have paints in (or that a saved filter names).
   const cCounts = {};
@@ -149,7 +158,7 @@ export async function renderList(view) {
       <h3 class="group-head">${esc(b)} <span>${groups.get(b).length}</span></h3>
       <ul class="list">
         ${groups.get(b).sort(byCode).map(p => `
-          <li>
+          <li class="paint-row" data-id="${esc(p.id)}">
             <a class="item" href="#/paints/${encodeURIComponent(p.id)}">
               <span class="swatch ${p.colour ? '' : 'none'}" ${p.colour ? `style="background:${esc(p.colour)}"` : ''}></span>
               <div class="item-main">
@@ -158,10 +167,38 @@ export async function renderList(view) {
               </div>
               <span class="badge k-${esc(p.stock)}">${esc(stockLabel(p.stock))}</span>
             </a>
+            <div class="qty-step" aria-label="Quantity">
+              <button type="button" data-step="-1" aria-label="One less" ${qtyOf(p) === 0 ? 'disabled' : ''}>−</button>
+              <span class="qty-n">${qtyOf(p)}</span>
+              <button type="button" data-step="1" aria-label="One more">+</button>
+            </div>
           </li>`).join('')}
       </ul>`).join('');
   };
   draw();
+
+  // − / + on a row: save the new quantity straight away. The row stays in view
+  // even if its stock no longer matches the filter, so it doesn't jump away mid-tap.
+  listEl.addEventListener('click', async e => {
+    const btn = e.target.closest('.qty-step button');
+    if (!btn) return;
+    e.preventDefault();
+    const row = btn.closest('.paint-row');
+    const p = paints.find(x => x.id === row.dataset.id);
+    if (!p) return;
+    const qty = Math.max(0, qtyOf(p) + Number(btn.dataset.step));
+    if (qty === qtyOf(p)) return;
+    p.qty = qty;
+    p.stock = stockForQty(qty, p.stock);
+    p.updated = Date.now();
+    row.querySelector('.qty-n').textContent = qty;
+    row.querySelector('[data-step="-1"]').disabled = qty === 0;
+    const badge = row.querySelector('.badge');
+    badge.className = `badge k-${p.stock}`;
+    badge.textContent = stockLabel(p.stock);
+    countStock();
+    await put('paints', p);
+  });
 
   view.querySelector('#paint-search').addEventListener('input', e => { listState.q = e.target.value; draw(); });
   view.querySelectorAll('.chip[data-filter]').forEach(btn => btn.addEventListener('click', () => {
@@ -235,6 +272,13 @@ export async function renderForm(view, id) {
           <option value="" id="cg-auto"></option>
           ${COLOUR_GROUPS.map(g => `<option value="${g.id}" ${paint.colourGroup === g.id ? 'selected' : ''}>${esc(g.label)}</option>`).join('')}
         </select></label>
+      <label>Quantity
+        <span class="qty-field">
+          <button type="button" data-step="-1" aria-label="One less">−</button>
+          <input name="qty" type="number" inputmode="numeric" min="0" step="1" value="${qtyOf(paint)}">
+          <button type="button" data-step="1" aria-label="One more">+</button>
+        </span>
+      </label>
       <fieldset class="seg seg-3">
         <legend>Stock</legend>
         ${STOCK.map(s => `
@@ -276,6 +320,18 @@ export async function renderForm(view, id) {
   el.name.addEventListener('input', showGuess);
   el.finish.addEventListener('change', showGuess);
   showGuess();
+  // Quantity: − / + buttons, and stock follows it (0 = Need, back above 0 = Got).
+  const readQty = () => Math.max(0, parseInt(el.qty.value, 10) || 0);
+  const qtyChanged = () => {
+    const now = (form.querySelector('input[name=stock]:checked') || {}).value || 'got';
+    const next = stockForQty(readQty(), now);
+    if (next !== now) form.querySelector(`input[name=stock][value=${next}]`).checked = true;
+  };
+  form.querySelectorAll('.qty-field button').forEach(b => b.addEventListener('click', () => {
+    el.qty.value = Math.max(0, readQty() + Number(b.dataset.step));
+    qtyChanged();
+  }));
+  el.qty.addEventListener('change', qtyChanged);
   const brandValue = () => el.brandPick.value === OTHER ? el.brandOther.value.trim() : el.brandPick.value;
 
   // Colour picker: the swatch shows the chosen colour; "No colour" clears it.
@@ -315,6 +371,7 @@ export async function renderForm(view, id) {
       finish: el.finish.value,
       colourGroup: el.colourGroup.value,
       stock: (form.querySelector('input[name=stock]:checked') || {}).value || 'got',
+      qty: readQty(),
       colour,
       price: price === '' ? '' : Math.round(parseFloat(price) * 100) / 100,
       notes: el.notes.value.trim(),
